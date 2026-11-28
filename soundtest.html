@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Soundtest</title>
+<style>
+  body { margin: 0; padding: 4vw; font-family: Arial, sans-serif; background: #14162b; color: #f2f2f7; font-size: 2vw; }
+  button { font-size: 1em; padding: 0.6em 1.2em; margin: 0.4em 0.6em 0.4em 0; border: none; border-radius: 12px;
+           background: #5b6cff; color: #fff; }
+  button:focus { outline: 4px solid #ffd166; }
+  #log { margin-top: 1.5em; color: #c9cbe0; font-size: 0.8em; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Soundtest</h1>
+<p>Bitte nacheinander alle drei Knöpfe drücken und sagen, bei welchem ein Ton kommt.</p>
+<button id="b1">1 – Web Audio</button>
+<button id="b2">2 – Audio-Element (WAV)</button>
+<button id="b3">3 – Web Audio nach Neustart</button>
+<div id="log"></div>
+
+<script>
+(function () {
+  var logEl = document.getElementById('log');
+  function log(t) { logEl.textContent += t + '\n'; }
+  log('Browser: ' + navigator.userAgent);
+  log('AudioContext vorhanden: ' + !!(window.AudioContext || window.webkitAudioContext));
+
+  var ctx = null;
+  function beepWebAudio(fresh) {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!ctx || fresh) { ctx = new AC(); }
+      log('Kontext-Status vorher: ' + ctx.state + ', Abtastrate: ' + ctx.sampleRate);
+      if (ctx.resume) { ctx.resume().then(function () { log('Status nach resume: ' + ctx.state); }); }
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 660; g.gain.value = 0.4;
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime); o.stop(ctx.currentTime + 0.6);
+      log('Web-Audio-Ton gestartet');
+    } catch (e) { log('Fehler Web Audio: ' + e.message); }
+  }
+
+  // Kurzer Ton als WAV-Datei im Speicher, abgespielt über ein normales Audio-Element
+  function makeWav() {
+    var rate = 44100, n = rate * 0.6, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    function str(o, s) { for (var i = 0; i < s.length; i++) { v.setUint8(o + i, s.charCodeAt(i)); } }
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, 'data'); v.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) { v.setInt16(44 + i * 2, Math.sin(2 * Math.PI * 520 * i / rate) * 12000, true); }
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+  var wavUrl = null;
+  function beepElement() {
+    try {
+      if (!wavUrl) { wavUrl = makeWav(); }
+      var a = new Audio(wavUrl);
+      var p = a.play();
+      if (p && p.then) { p.then(function () { log('Audio-Element spielt'); }, function (e) { log('Audio-Element abgelehnt: ' + e.message); }); }
+      else { log('Audio-Element gestartet'); }
+    } catch (e) { log('Fehler Audio-Element: ' + e.message); }
+  }
+
+  document.getElementById('b1').onclick = function () { beepWebAudio(false); };
+  document.getElementById('b2').onclick = beepElement;
+  document.getElementById('b3').onclick = function () { beepWebAudio(true); };
+})();
+</script>
+</body>
+</html>
