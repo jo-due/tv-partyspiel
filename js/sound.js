@@ -32,23 +32,32 @@ PS.sound = (function () {
     o.start(t); o.stop(t + dur + 0.05);
   }
 
-  // Rauschen (für Trommelwirbel)
+  // Rauschen (für Trommel und Becken)
   var noiseBuf = null;
-  function noise(start, dur, vol) {
+  function noise(start, dur, vol, ftype, freq, q) {
     var c = ac(); if (!c || muted) { return; }
     if (!noiseBuf) {
-      noiseBuf = c.createBuffer(1, c.sampleRate * 0.2, c.sampleRate);
+      noiseBuf = c.createBuffer(1, c.sampleRate * 2.5, c.sampleRate);
       var d = noiseBuf.getChannelData(0);
       for (var i = 0; i < d.length; i++) { d[i] = Math.random() * 2 - 1; }
     }
     var t = c.currentTime + start;
     var s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = noiseBuf;
-    f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.7;
-    g.gain.setValueAtTime(vol, t);
+    f.type = ftype || 'bandpass'; f.frequency.value = freq || 1800; f.Q.value = q || 0.7;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.003);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f); f.connect(g); g.connect(master);
-    s.start(t); s.stop(t + dur + 0.02);
+    // Jeder Schlag startet an einer anderen Stelle im Rauschen → klingt nicht mechanisch
+    s.start(t, Math.random() * 2.2, dur + 0.05);
+  }
+
+  // Ein einzelner Snare-Schlag: Fell (kurzer Ton) + Teppich (Rauschen)
+  function snareHit(start, vel) {
+    noise(start, 0.09 + 0.04 * vel, 0.05 + 0.35 * vel, 'highpass', 1400, 0.5);
+    noise(start, 0.06, 0.04 + 0.2 * vel, 'bandpass', 3500, 1.2);
+    tone(170 + Math.random() * 30, start, 0.05, 'triangle', 0.03 + 0.15 * vel, 120);
   }
 
   return {
@@ -72,11 +81,22 @@ PS.sound = (function () {
       tone(392, 0, 1.4, 'sine', 0.2);
       tone(523, 0, 1.0, 'sine', 0.1);
     },
+    // Echter Wirbel: leise anfangen, dichter und lauter werden, Abschluss mit Beckenschlag
     drumroll: function (dur) {
-      var n = Math.floor(dur / 0.045);
-      for (var i = 0; i < n; i++) { noise(i * 0.045, 0.06, 0.08 + 0.25 * (i / n)); }
-      noise(n * 0.045, 0.35, 0.45);              // Schlussschlag
-      tone(90, n * 0.045, 0.3, 'sine', 0.5, 50);
+      var t = 0, hand = 0;
+      while (t < dur) {
+        var p = t / dur;                          // Fortschritt 0..1
+        var vel = 0.12 + 0.75 * p * p;            // Crescendo
+        vel *= (hand % 2 ? 0.85 : 1) * (0.9 + Math.random() * 0.2);   // linke/rechte Hand
+        snareHit(t, vel);
+        t += 0.062 - 0.022 * p + (Math.random() - 0.5) * 0.006;       // wird schneller
+        hand++;
+      }
+      // Schlussakzent: Snare, Bassdrum und Becken
+      snareHit(dur, 1);
+      tone(110, dur, 0.35, 'sine', 0.6, 45);
+      noise(dur, 1.8, 0.35, 'highpass', 6000, 0.3);
+      noise(dur, 0.9, 0.2, 'bandpass', 9000, 0.8);
     },
     fanfare: function () {
       var notes = [523, 659, 784, 1047];

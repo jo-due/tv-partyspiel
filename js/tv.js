@@ -11,7 +11,8 @@ PS.startTV = function () {
   var $ = PS.$;
   $('tv').className = 'tv';
 
-  var ROUNDS = 10, SECONDS = 30;
+  var SECONDS = 25;
+  var ROUND_OPTIONS = [5, 7, 10];
   var room = PS.store.get('ps_tv_room');
   if (!room) { room = PS.randomCode(8); PS.store.set('ps_tv_room', room); }
   var base = window.location.href.split('?')[0].split('#')[0];
@@ -23,11 +24,28 @@ PS.startTV = function () {
   var send = null;
   var connected = false;
 
-  var state = { phase: 'lobby', mode: 'schaetzen' };
+  var state = { phase: 'lobby', mode: 'schaetzen', rounds: 7 };
   var game = null;
   var tick = null;
 
   // ---------- Hilfen ----------
+  function av(p, cls) { return PS.avatarHtml(p.avatar, p.name, cls); }
+  function avatarTaken(code, exceptId) {
+    for (var k in players) {
+      if (players.hasOwnProperty(k) && k !== exceptId && players[k].avatar === code) { return true; }
+    }
+    return false;
+  }
+  function freeAvatar(wish, exceptId) {
+    if (wish && PS.avatarIndex(wish) >= 0 && !avatarTaken(wish, exceptId)) { return wish; }
+    var start = Math.floor(Math.random() * PS.AVATARS.length);
+    for (var i = 0; i < PS.AVATARS.length; i++) {
+      var c = PS.AVATARS[(start + i) % PS.AVATARS.length].c;
+      if (!avatarTaken(c, exceptId)) { return c; }
+    }
+    return PS.AVATARS[0].c;
+  }
+
   function hostId() { return order.length ? order[0] : null; }
   function playerList() {
     var arr = [];
@@ -48,9 +66,10 @@ PS.startTV = function () {
   // ---------- Status an alle Handys ----------
   function broadcast() {
     if (!send) { return; }
+    if (suspense) { return; }   // Ergebnis erst nach dem Trommelwirbel verraten
     var msg = {
       type: 'state', phase: state.phase, mode: state.mode, hostId: hostId(),
-      players: playerList()
+      players: playerList(), rounds: state.rounds
     };
     if (game) {
       msg.round = game.idx + 1;
@@ -70,7 +89,7 @@ PS.startTV = function () {
   function startGame() {
     if (order.length === 0) { flash('Erst muss mindestens ein Handy beitreten.'); return; }
     for (var i = 0; i < order.length; i++) { players[order[i]].score = 0; }
-    game = { questions: shuffle(SCHAETZFRAGEN).slice(0, ROUNDS), idx: 0, answers: {}, endAt: 0, reveal: null };
+    game = { questions: shuffle(SCHAETZFRAGEN).slice(0, state.rounds), idx: 0, answers: {}, endAt: 0, reveal: null };
     nextQuestion();
   }
 
@@ -123,12 +142,12 @@ PS.startTV = function () {
     for (var k = 0; k < res.length; k++) { if (res[k].exact) { hasExact = true; } }
     var delay = 0;
     if (timeUp) { PS.sound.gong(); delay = 0.9; }
-    setTimeout(function () { PS.sound.drumroll(1.2); }, delay * 1000);
+    setTimeout(function () { PS.sound.drumroll(1.8); }, delay * 1000);
     suspenseTimer = setTimeout(function () {
       suspense = false;
       update();
       if (hasExact) { PS.sound.fanfare(); }
-    }, (delay + 1.45) * 1000);
+    }, (delay + 2.0) * 1000);
   }
 
   function goFinal() {
@@ -207,11 +226,12 @@ PS.startTV = function () {
     } else {
       var p = '';
       for (var j = 0; j < pl.length; j++) {
-        p += '<span class="chip">' + PS.esc(pl[j].name) + (j === 0 ? ' ★' : '') + '</span>';
+        p += '<span class="chip">' + av(pl[j]) + PS.esc(pl[j].name) + (j === 0 ? ' ★' : '') + '</span>';
       }
       $('tv-players').innerHTML = p;
     }
     $('tv-conn').textContent = connected ? '' : 'Verbinde mit dem Server …';
+    $('tv-settings').textContent = state.rounds + ' Fragen · ' + SECONDS + ' Sekunden pro Frage';
   }
 
   function renderQuestion() {
@@ -222,7 +242,7 @@ PS.startTV = function () {
     var pl = playerList(), html = '';
     for (var i = 0; i < pl.length; i++) {
       var done = game.answers.hasOwnProperty(pl[i].id);
-      html += '<span class="chip' + (done ? ' done' : '') + '">' + PS.esc(pl[i].name) + (done ? ' ✔' : '') + '</span>';
+      html += '<span class="chip' + (done ? ' done' : '') + '">' + av(pl[i]) + PS.esc(pl[i].name) + (done ? ' ✔' : '') + '</span>';
     }
     $('tv-q-players').innerHTML = html;
     renderCountdown();
@@ -251,7 +271,7 @@ PS.startTV = function () {
     for (var i = 0; i < r.results.length; i++) {
       var x = r.results[i];
       html += '<div class="row' + (x.points > 0 ? ' win' : '') + '">' +
-              '<span class="r-name">' + PS.esc(x.name) + '</span>' +
+              '<span class="r-name">' + (players[x.id] ? av(players[x.id], 'small') : '') + PS.esc(x.name) + '</span>' +
               '<span class="r-val">' + PS.fmt(x.value) + '</span>' +
               '<span class="r-pts">' + (x.exact ? 'Volltreffer! ' : '') + (x.points ? '+' + x.points : '') + '</span></div>';
     }
@@ -265,7 +285,7 @@ PS.startTV = function () {
   function scoreHtml() {
     var rk = ranking(), html = '';
     for (var i = 0; i < rk.length; i++) {
-      html += '<div class="row"><span class="r-name">' + (i + 1) + '. ' + PS.esc(rk[i].name) +
+      html += '<div class="row"><span class="r-name">' + (i + 1) + '. ' + av(rk[i], 'small') + PS.esc(rk[i].name) +
               '</span><span class="r-pts">' + rk[i].score + '</span></div>';
     }
     return html;
@@ -273,7 +293,7 @@ PS.startTV = function () {
 
   function renderFinal() {
     var rk = ranking();
-    $('tv-f-winner').textContent = rk.length ? rk[0].name + ' gewinnt!' : 'Spiel beendet';
+    $('tv-f-winner').innerHTML = rk.length ? av(rk[0], 'big') + '<br>' + PS.esc(rk[0].name) + ' gewinnt!' : 'Spiel beendet';
     $('tv-f-score').innerHTML = scoreHtml();
   }
 
@@ -292,6 +312,7 @@ PS.startTV = function () {
           var p = players[oldId];
           delete players[oldId];
           p.id = data.id;
+          p.avatar = freeAvatar(data.avatar || p.avatar, data.id);
           players[data.id] = p;
           order[order.indexOf(oldId)] = data.id;
           if (game && game.answers.hasOwnProperty(oldId)) {
@@ -299,20 +320,28 @@ PS.startTV = function () {
             delete game.answers[oldId];
           }
         } else {
-          players[data.id] = { id: data.id, name: name, score: 0 };
+          players[data.id] = { id: data.id, name: name, score: 0, avatar: freeAvatar(data.avatar, data.id) };
           order.push(data.id);
           PS.sound.join();
         }
       } else {
         players[data.id].name = name;
+        if (data.avatar && data.avatar !== players[data.id].avatar) {
+          players[data.id].avatar = freeAvatar(data.avatar, data.id);
+        }
       }
       update();
+    } else if (data.type === 'hello') {
+      broadcast();   // neues Handy möchte wissen, welche Avatare schon vergeben sind
     } else if (data.type === 'answer') {
       onAnswer(data.id, data.round, data.value);
     } else if (data.type === 'control' && data.id === hostId()) {
       if (data.action === 'next') { advance(); }
       if (data.action === 'lobby') { toLobby(); }
       if (data.action === 'end') { endGame(); }
+      if (data.action === 'rounds' && state.phase === 'lobby' && ROUND_OPTIONS.indexOf(data.n) >= 0) {
+        state.rounds = data.n; update();
+      }
     } else if (data.type === 'leave' && players[data.id]) {
       delete players[data.id];
       order.splice(order.indexOf(data.id), 1);

@@ -12,6 +12,7 @@
           <button data-act="next" class="big">Spiel starten</button>
           <button data-act="full">Vollbild</button>
         </div>
+        <div id="tv-settings" class="settings"></div>
         <div class="hint">Start mit OK auf der Fernbedienung oder am Handy des ersten Spielers (★).</div>
         <div id="tv-conn" class="hint warn"></div>
       </div>
@@ -73,13 +74,21 @@
   <div id="p-join" class="screen hidden">
     <h1>Mitspielen</h1>
     <input id="p-name" maxlength="20" placeholder="Dein Name" autocomplete="off">
+    <div class="muted">Wähle deine Figur:</div>
+    <div id="p-avatars" class="av-grid"></div>
     <button id="p-join-btn">Beitreten</button>
   </div>
 
   <div id="p-wait" class="screen hidden">
+    <div id="p-me" class="p-me"></div>
     <p id="p-wait-text" class="big-text">Verbinde mit dem TV …</p>
     <div id="p-host" class="hidden">
-      <p class="muted">Du bist Spielleiter.</p>
+      <p class="muted">Du bist Spielleiter. Wie lang soll die Runde sein?</p>
+      <div class="seg">
+        <button data-rounds="5">Kurz<br><small>5 Fragen</small></button>
+        <button data-rounds="7">Normal<br><small>7 Fragen</small></button>
+        <button data-rounds="10">Lang<br><small>10 Fragen</small></button>
+      </div>
       <button id="p-start">Spiel starten</button>
     </div>
     <p id="p-guest" class="muted hidden">Warte, bis der Spielleiter startet …</p>

@@ -15,3 +15,6 @@ Partyspiel für den Samsung Smart TV: Der TV ist das Spielbrett, die Handys sind
 - Reine Webseite (GitHub Pages), Kommunikation über öffentlichen MQTT-Broker (HiveMQ, Fallback EMQX/Mosquitto)
 - TV-Browser ist Chrome 63 (Tizen 5.0): kein `?.` und kein `??` im Code
 - Neue Schätzfragen: `js/fragen-schaetzen.js`
+
+## Quellen
+- Avatar-Grafiken: [Twemoji](https://github.com/jdecked/twemoji), © Twitter/X und weitere Mitwirkende, Lizenz [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)

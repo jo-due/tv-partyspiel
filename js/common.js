@@ -121,3 +121,33 @@ PS.connect = function (opts) {
   tryNext();
   return handle;
 };
+
+/* ---------- Spieler-Avatare (Grafiken: Twemoji, CC-BY 4.0) ---------- */
+PS.AVATARS = [
+  { c: '1f346', n: 'Aubergine' }, { c: '1f437', n: 'Schweinchen' }, { c: '1f42e', n: 'Kuh' },
+  { c: '1f98a', n: 'Fuchs' },     { c: '1f9a5', n: 'Faultier' },    { c: '1f355', n: 'Pizza' },
+  { c: '1f680', n: 'Rakete' },    { c: '1f951', n: 'Avocado' },     { c: '1f984', n: 'Einhorn' },
+  { c: '1f335', n: 'Kaktus' },    { c: '1f419', n: 'Krake' },       { c: '1f32d', n: 'Hotdog' },
+  { c: '1f427', n: 'Pinguin' },   { c: '1f34c', n: 'Banane' },      { c: '1f438', n: 'Frosch' },
+  { c: '1f648', n: 'Affe' },      { c: '1f968', n: 'Brezel' },      { c: '1f37a', n: 'Bier' },
+  { c: '1f47b', n: 'Geist' },     { c: '1f47d', n: 'Alien' },       { c: '1f996', n: 'Dino' },
+  { c: '1f988', n: 'Hai' },       { c: '1f999', n: 'Lama' },        { c: '1f369', n: 'Donut' }
+];
+PS.AV_COLORS = ['#5b6cff', '#ff7a59', '#2bb673', '#e0457b', '#f2b134', '#3fb7d9', '#9b5de5', '#8bc34a'];
+PS.AV_URL = 'https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/';
+
+PS.avatarIndex = function (code) {
+  for (var i = 0; i < PS.AVATARS.length; i++) { if (PS.AVATARS[i].c === code) { return i; } }
+  return -1;
+};
+
+/* HTML für einen runden Avatar. Fällt das Bild aus, erscheint der Anfangsbuchstabe des Namens. */
+PS.avatarHtml = function (code, name, cls) {
+  var i = PS.avatarIndex(code);
+  var color = PS.AV_COLORS[(i < 0 ? 0 : i) % PS.AV_COLORS.length];
+  var letter = String(name || '?').charAt(0).toUpperCase();
+  if (!/^[A-Z0-9ÄÖÜ]$/.test(letter)) { letter = '?'; }
+  var img = i < 0 ? '' :
+    '<img src="' + PS.AV_URL + code + '.svg" alt="" onerror="this.parentNode.innerHTML=\'' + letter + '\'">';
+  return '<span class="av ' + (cls || '') + '" style="background:' + color + '">' + (img || letter) + '</span>';
+};

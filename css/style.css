@@ -95,3 +95,26 @@ button:focus { outline: 4px solid #ffd166; }
 .tv button.mute.on .cross { display: none; }
 .tv button.mute.off .waves { display: none; }
 .tv button.mute svg { display: block; }
+
+/* ---------- Avatare ---------- */
+.av { display: inline-block; width: 1.6em; height: 1.6em; border-radius: 50%; vertical-align: middle;
+      margin-right: 0.4em; text-align: center; line-height: 1.6em; font-weight: bold; color: #fff; overflow: hidden; }
+.av img { width: 72%; height: 72%; margin-top: 14%; display: inline-block; vertical-align: top; }
+.av.small { width: 1.3em; height: 1.3em; line-height: 1.3em; }
+.av.big { width: 2.2em; height: 2.2em; line-height: 2.2em; margin: 0 0 0.1em 0; }
+.chip { padding-left: 0.3em; }
+.settings { font-size: 1.1em; color: #c9cbe0; margin-top: 1.2em; }
+
+/* Handy: Figurenauswahl */
+.av-grid { display: flex; flex-wrap: wrap; margin: 8px -4px 4px; }
+.av-pick { width: calc(16.66% - 8px); margin: 4px; padding: 4px 0; border-radius: 12px; background: #22264a;
+           border: 3px solid transparent; text-align: center; font-size: 26px; }
+.av-pick .av { margin: 0; }
+.av-pick.sel { border-color: #ffd166; background: #2a3070; }
+.av-pick.taken { opacity: 0.2; }
+.p-me { text-align: center; font-size: 56px; margin-top: 10px; }
+.p-me .av { margin: 0; }
+.seg { display: flex; margin: 0 -4px; }
+.phone .seg button { flex: 1; margin: 4px; font-size: 18px; padding: 10px 4px; background: #22264a; border: 3px solid transparent; }
+.phone .seg button.sel { background: #2a3070; border-color: #ffd166; }
+.phone .seg small { color: #9aa0c3; font-size: 13px; }

@@ -10,6 +10,7 @@ PS.startPhone = function (room) {
   if (!myId) { myId = PS.randomCode(10); PS.store.setLocal('ps_id_' + room, myId); }
   var myName = PS.store.getLocal('ps_name') || '';
   var joined = !!PS.store.getLocal('ps_joined_' + room) && !!myName;
+  var myAvatar = PS.store.getLocal('ps_avatar') || null;
 
   var send = null;
   var st = null;             // letzter Status vom TV
@@ -37,6 +38,7 @@ PS.startPhone = function (room) {
     if (!n) { $('p-name').focus(); return; }
     myName = n.slice(0, 20);
     PS.store.setLocal('ps_name', myName);
+    PS.store.setLocal('ps_avatar', myAvatar);
     PS.store.setLocal('ps_joined_' + room, '1');
     joined = true;
     sendJoin();
@@ -46,13 +48,51 @@ PS.startPhone = function (room) {
       if (!seenTv) { $('p-wait-text').textContent = 'TV nicht gefunden. Ist das Spiel am TV geöffnet? QR-Code ggf. neu scannen.'; }
     }, 6000);
   }
-  function sendJoin() { if (send && joined) { send(T + '/tv', { type: 'join', id: myId, name: myName }); } }
-  function control(action) { if (send) { send(T + '/tv', { type: 'control', id: myId, action: action }); } }
+  function sendJoin() {
+    if (!send) { return; }
+    if (joined) { send(T + '/tv', { type: 'join', id: myId, name: myName, avatar: myAvatar }); }
+    else { send(T + '/tv', { type: 'hello', id: myId }); }
+  }
+  function control(action, n) { if (send) { send(T + '/tv', { type: 'control', id: myId, action: action, n: n }); } }
+
+  // ---------- Figurenauswahl ----------
+  function takenByOthers() {
+    var t = {};
+    if (st) { for (var i = 0; i < st.players.length; i++) { if (st.players[i].id !== myId) { t[st.players[i].avatar] = true; } } }
+    return t;
+  }
+  function renderPicker() {
+    var taken = takenByOthers();
+    if (!myAvatar || taken[myAvatar]) {
+      var free = [];
+      for (var i = 0; i < PS.AVATARS.length; i++) { if (!taken[PS.AVATARS[i].c]) { free.push(PS.AVATARS[i].c); } }
+      myAvatar = free.length ? free[Math.floor(Math.random() * free.length)] : PS.AVATARS[0].c;
+    }
+    var html = '';
+    for (var j = 0; j < PS.AVATARS.length; j++) {
+      var a = PS.AVATARS[j];
+      html += '<div class="av-pick' + (a.c === myAvatar ? ' sel' : '') + (taken[a.c] ? ' taken' : '') +
+              '" data-av="' + a.c + '" title="' + a.n + '">' + PS.avatarHtml(a.c, a.n) + '</div>';
+    }
+    $('p-avatars').innerHTML = html;
+    var els = $('p-avatars').querySelectorAll('.av-pick');
+    for (var k = 0; k < els.length; k++) {
+      els[k].onclick = function () {
+        var c = this.getAttribute('data-av');
+        if (takenByOthers()[c]) { return; }
+        myAvatar = c;
+        PS.store.setLocal('ps_avatar', c);
+        renderPicker();
+      };
+    }
+  }
 
   function render() {
-    if (!joined) { show('p-join'); return; }
+    if (!joined) { show('p-join'); renderPicker(); return; }
     if (!st) { show('p-wait'); return; }
     if (!me()) { sendJoin(); }   // TV wurde neu geladen → neu anmelden
+    var mine = me();
+    if (mine && mine.avatar) { myAvatar = mine.avatar; PS.store.setLocal('ps_avatar', mine.avatar); }
 
     clearInterval(countdown);
     var ph = st.phase;
@@ -64,6 +104,12 @@ PS.startPhone = function (room) {
       $('p-wait-text').innerHTML = 'Du bist dabei, <b>' + PS.esc(myName) + '</b>!<br><span class="muted">Mitspieler: ' +
         PS.esc(names.join(', ')) + '</span>';
       $('p-host').className = isHost() ? '' : 'hidden';
+      $('p-me').innerHTML = mine ? PS.avatarHtml(mine.avatar, mine.name) : '';
+      var segs = document.querySelectorAll('[data-rounds]');
+      for (var r = 0; r < segs.length; r++) {
+        segs[r].className = (parseInt(segs[r].getAttribute('data-rounds'), 10) === st.rounds) ? 'sel' : '';
+        segs[r].onclick = function () { control('rounds', parseInt(this.getAttribute('data-rounds'), 10)); };
+      }
       $('p-start').textContent = 'Schätz-Duell starten';
       $('p-start').onclick = function () { control('next'); };
       $('p-guest').className = isHost() ? 'muted hidden' : 'muted';
@@ -116,7 +162,8 @@ PS.startPhone = function (room) {
       var rk = st.players.slice().sort(function (a, b) { return b.score - a.score; });
       var html = '';
       for (var j = 0; j < rk.length; j++) {
-        html += '<div class="row' + (rk[j].id === myId ? ' me' : '') + '"><span>' + (j + 1) + '. ' + PS.esc(rk[j].name) +
+        html += '<div class="row' + (rk[j].id === myId ? ' me' : '') + '"><span>' + (j + 1) + '. ' +
+                PS.avatarHtml(rk[j].avatar, rk[j].name) + PS.esc(rk[j].name) +
                 '</span><span>' + rk[j].score + '</span></div>';
       }
       $('p-f-list').innerHTML = html;
