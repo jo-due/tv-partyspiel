@@ -1,0 +1,81 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: Arial, Helvetica, sans-serif; background: #14162b; color: #f2f2f7; }
+.hidden { display: none !important; }
+.muted { color: #9aa0c3; }
+.good { color: #5fe08a; }
+.bad { color: #ff6b6b; }
+.warn { color: #ffd166; }
+button { font-family: inherit; cursor: pointer; border: none; border-radius: 12px;
+         background: #5b6cff; color: #fff; }
+button:focus { outline: 4px solid #ffd166; }
+
+/* ================= TV (skaliert mit der Fensterbreite) ================= */
+.tv { font-size: 1.5vw; padding: 3vw 4vw; min-height: 100vh; }
+.tv h1 { font-size: 3.4em; margin: 0 0 0.5em 0; }
+.tv h2 { font-size: 1.4em; margin: 1em 0 0.5em 0; color: #c9cbe0; }
+.tv-cols { display: flex; }
+.tv-left { flex: 1; padding-right: 3vw; }
+.tv-right { flex: 0 0 26vw; text-align: center; }
+.qr { background: #fff; padding: 1vw; border-radius: 1vw; display: inline-block; }
+.qr img, .qr canvas { width: 22vw !important; height: 22vw !important; display: block; }
+.room { font-size: 1.6em; margin-top: 0.6em; letter-spacing: 0.1em; }
+.hint { font-size: 0.9em; color: #9aa0c3; margin-top: 0.8em; }
+
+.modes { display: flex; flex-wrap: wrap; margin: 0 -0.5em; }
+.mode { width: calc(50% - 1em); margin: 0.5em; padding: 1em 1.2em; border-radius: 0.6em;
+        background: #22264a; border: 3px solid transparent; }
+.mode.selected { border-color: #5b6cff; background: #2a3070; }
+.mode.soon { opacity: 0.45; }
+.mode-name { font-size: 1.5em; font-weight: bold; }
+.mode-desc { color: #c9cbe0; margin-top: 0.3em; }
+
+.chips { margin: 0 -0.3em; }
+.chips.center { text-align: center; margin-top: 1.5em; }
+.chip { display: inline-block; background: #22264a; padding: 0.4em 0.9em; border-radius: 2em;
+        margin: 0.3em; font-size: 1.2em; }
+.chip.done { background: #1f6b43; }
+
+.tv-actions { margin-top: 1.5em; }
+.tv-actions.center { text-align: center; }
+.tv button { font-size: 1.2em; padding: 0.6em 1.4em; margin-right: 0.6em; background: #3a3f6e; }
+.tv button.big { background: #5b6cff; font-size: 1.4em; }
+
+.round { font-size: 1.3em; color: #9aa0c3; text-align: center; }
+.question { font-size: 3em; text-align: center; margin: 1em 5vw 0.3em; line-height: 1.25; }
+.question.small { font-size: 1.8em; margin-top: 0.5em; }
+.unit { font-size: 1.5em; text-align: center; color: #c9cbe0; }
+.timer { height: 1.2em; background: #22264a; border-radius: 1em; margin: 2em 10vw 0; overflow: hidden; }
+.bar { height: 100%; background: #5b6cff; width: 100%; }
+.time { font-size: 3em; text-align: center; margin-top: 0.3em; }
+
+.answer-label { text-align: center; color: #9aa0c3; margin-top: 1em; font-size: 1.2em; }
+.answer { font-size: 4em; text-align: center; font-weight: bold; color: #5fe08a; margin-bottom: 0.5em; }
+
+.table .row { display: flex; padding: 0.4em 0.8em; border-radius: 0.4em; font-size: 1.3em; }
+.table .row:nth-child(odd) { background: #1c1f3d; }
+.table .row.win .r-pts { color: #5fe08a; }
+.r-name { flex: 1; }
+.r-val { flex: 0 0 9em; text-align: right; padding-right: 1em; }
+.r-pts { flex: 0 0 9em; text-align: right; font-weight: bold; }
+.table.narrow { max-width: 50vw; margin: 0 auto; }
+
+.flash { position: fixed; bottom: 3vw; left: 50%; transform: translateX(-50%); background: #ffd166;
+         color: #14162b; padding: 0.8em 1.5em; border-radius: 0.6em; font-size: 1.4em; }
+
+/* ================= Handy ================= */
+.phone { padding: 16px 20px 40px; max-width: 520px; margin: 0 auto; font-size: 18px; }
+.p-head { display: flex; justify-content: space-between; color: #9aa0c3; font-size: 14px; margin-bottom: 20px; }
+.phone h1 { font-size: 28px; }
+.phone input { width: 100%; font-size: 24px; padding: 14px; border-radius: 12px; border: none; margin: 10px 0; }
+.phone button { width: 100%; font-size: 22px; padding: 16px; margin-top: 12px; }
+.big-text { font-size: 22px; line-height: 1.35; }
+.p-row { display: flex; justify-content: space-between; }
+.time-s { font-size: 22px; font-weight: bold; }
+.p-answer { font-size: 40px; font-weight: bold; color: #5fe08a; margin: 6px 0 10px; }
+.phone .table .row { display: flex; justify-content: space-between; font-size: 20px; padding: 10px 12px; }
+.phone .table .row.me { background: #2a3070; }
+
+/* Punktestand in der schmalen rechten Spalte */
+.tv-right .table { text-align: left; }
+.tv-right .r-pts { flex: 0 0 3em; }

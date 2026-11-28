@@ -2,241 +2,126 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TV-Partyspiel – Verbindungstest</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>TV-Partyspiel</title>
+<link rel="stylesheet" href="css/style.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.1.0/paho-mqtt.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<style>
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #14162b; color: #f2f2f7; }
-  .hidden { display: none !important; }
-  .ok { color: #5fe08a; }
-  .bad { color: #ff6b6b; }
-  .wait { color: #ffd166; }
-
-  /* TV-Ansicht (für 1920x1080 ausgelegt) */
-  #tv { padding: 50px 80px; }
-  #tv h1 { font-size: 64px; margin: 0 0 30px 0; }
-  #tv .row { display: flex; }
-  #tv .col { flex: 1; padding-right: 60px; }
-  #tv .check { font-size: 36px; margin: 18px 0; }
-  #tv .small { font-size: 22px; color: #9aa0c3; margin-top: 30px; word-break: break-all; }
-  #qr { background: #fff; padding: 20px; display: inline-block; border-radius: 12px; }
-  #roomtxt { font-size: 32px; margin-top: 16px; }
-  #players { font-size: 34px; margin-top: 20px; }
-  #log { font-size: 26px; margin-top: 20px; color: #c9cbe0; }
-
-  /* Handy-Ansicht */
-  #phone { padding: 24px; max-width: 480px; margin: 0 auto; }
-  #phone h1 { font-size: 26px; }
-  #phone .check { font-size: 18px; margin: 10px 0; }
-  #phone input { width: 100%; font-size: 20px; padding: 12px; border-radius: 10px; border: none; margin: 10px 0; }
-  #phone button { width: 100%; font-size: 22px; padding: 16px; border-radius: 10px; border: none;
-                  background: #5b6cff; color: #fff; margin-top: 10px; }
-  #phone button:disabled { background: #555a7a; }
-  #presult { font-size: 20px; margin-top: 18px; }
-</style>
 </head>
 <body>
 
-<!-- ===================== TV ===================== -->
+<!-- ======================= TV ======================= -->
 <div id="tv" class="hidden">
-  <h1>Verbindungstest</h1>
-  <div class="row">
-    <div class="col">
-      <div class="check">WebRTC (Direktverbindung): <span id="st-webrtc" class="wait">prüfe …</span></div>
-      <div class="check">MQTT (Nachrichtendienst): <span id="st-mqtt" class="wait">verbinde …</span></div>
-      <div id="players">Noch keine Handys verbunden.</div>
-      <div id="log"></div>
-      <div class="small" id="ua"></div>
+
+  <div id="tv-lobby" class="screen hidden">
+    <div class="tv-cols">
+      <div class="tv-left">
+        <h1>TV-Partyspiel</h1>
+        <div id="tv-modes" class="modes"></div>
+        <h2>Spieler</h2>
+        <div id="tv-players" class="chips"></div>
+        <div class="tv-actions">
+          <button data-act="next" class="big">Spiel starten</button>
+          <button data-act="full">Vollbild</button>
+        </div>
+        <div class="hint">Start mit OK auf der Fernbedienung oder am Handy des ersten Spielers (★).</div>
+        <div id="tv-conn" class="hint warn"></div>
+      </div>
+      <div class="tv-right">
+        <div id="tv-qr" class="qr"></div>
+        <div id="tv-room" class="room"></div>
+        <div class="hint">Mit dem Handy scannen und mitspielen</div>
+      </div>
     </div>
-    <div class="col" style="flex:0 0 460px; padding-right:0;">
-      <div id="qr"></div>
-      <div id="roomtxt"></div>
+  </div>
+
+  <div id="tv-question" class="screen hidden">
+    <div id="tv-q-round" class="round"></div>
+    <div id="tv-q-text" class="question"></div>
+    <div id="tv-q-unit" class="unit"></div>
+    <div class="timer"><div id="tv-q-bar" class="bar"></div></div>
+    <div id="tv-q-time" class="time"></div>
+    <div id="tv-q-players" class="chips center"></div>
+    <div class="tv-actions center"><button data-act="next">Auflösen</button></div>
+  </div>
+
+  <div id="tv-reveal" class="screen hidden">
+    <div id="tv-r-round" class="round"></div>
+    <div id="tv-r-question" class="question small"></div>
+    <div class="answer-label">Richtige Antwort</div>
+    <div id="tv-r-answer" class="answer"></div>
+    <div class="tv-cols">
+      <div class="tv-left"><h2>Schätzungen</h2><div id="tv-r-results" class="table"></div></div>
+      <div class="tv-right"><h2>Punktestand</h2><div id="tv-r-score" class="table"></div></div>
     </div>
+    <div class="tv-actions center"><button id="tv-r-next" data-act="next" class="big">Nächste Frage</button></div>
+  </div>
+
+  <div id="tv-final" class="screen hidden">
+    <div class="round">Endstand</div>
+    <div id="tv-f-winner" class="answer"></div>
+    <div id="tv-f-score" class="table narrow"></div>
+    <div class="tv-actions center"><button data-act="next" class="big">Zurück zum Menü</button></div>
+  </div>
+
+  <div id="tv-flash" class="flash hidden"></div>
+</div>
+
+<!-- ======================= Handy ======================= -->
+<div id="phone" class="hidden">
+  <div class="p-head"><span>TV-Partyspiel</span><span id="p-status" class="status">verbinde …</span></div>
+
+  <div id="p-join" class="screen hidden">
+    <h1>Mitspielen</h1>
+    <input id="p-name" maxlength="20" placeholder="Dein Name" autocomplete="off">
+    <button id="p-join-btn">Beitreten</button>
+  </div>
+
+  <div id="p-wait" class="screen hidden">
+    <p id="p-wait-text" class="big-text">Verbinde mit dem TV …</p>
+    <div id="p-host" class="hidden">
+      <p class="muted">Du bist Spielleiter.</p>
+      <button id="p-start">Spiel starten</button>
+    </div>
+    <p id="p-guest" class="muted hidden">Warte, bis der Spielleiter startet …</p>
+  </div>
+
+  <div id="p-question" class="screen hidden">
+    <div class="p-row"><span id="p-q-round" class="muted"></span><span id="p-q-time" class="time-s"></span></div>
+    <p id="p-q-text" class="big-text"></p>
+    <div id="p-q-form">
+      <input id="p-q-input" type="text" inputmode="decimal" placeholder="Deine Schätzung" autocomplete="off">
+      <div id="p-q-unit" class="muted"></div>
+      <button id="p-q-btn">Antwort senden</button>
+      <div id="p-q-err" class="bad"></div>
+    </div>
+    <p id="p-q-sent" class="big-text hidden"></p>
+  </div>
+
+  <div id="p-reveal" class="screen hidden">
+    <div class="muted">Richtige Antwort</div>
+    <div id="p-r-answer" class="p-answer"></div>
+    <p id="p-r-mine" class="big-text"></p>
+    <p id="p-r-total" class="muted"></p>
+    <div id="p-r-host" class="hidden"><button id="p-r-next">Nächste Frage</button></div>
+  </div>
+
+  <div id="p-final" class="screen hidden">
+    <h1>Endstand</h1>
+    <div id="p-f-list" class="table"></div>
+    <div id="p-f-host" class="hidden"><button id="p-f-lobby">Zurück zum Menü</button></div>
   </div>
 </div>
 
-<!-- ===================== Handy ===================== -->
-<div id="phone" class="hidden">
-  <h1>TV-Partyspiel – Verbindungstest</h1>
-  <div class="check">Verbindung: <span id="pst-mqtt" class="wait">verbinde …</span></div>
-  <input id="pname" maxlength="20" placeholder="Dein Name">
-  <button id="pbtn" disabled>Ping an den TV senden</button>
-  <div id="presult"></div>
-</div>
-
+<script src="js/common.js"></script>
+<script src="js/fragen-schaetzen.js"></script>
+<script src="js/tv.js"></script>
+<script src="js/phone.js"></script>
 <script>
-(function () {
-  // Bewusst ES5-Syntax: Der TV (Samsung Q82R, Tizen 5.0) hat einen älteren Browser.
-
-  var BROKERS = [
-    { host: 'broker.hivemq.com', port: 8884, path: '/mqtt' },
-    { host: 'broker.emqx.io',    port: 8084, path: '/mqtt' },
-    { host: 'test.mosquitto.org', port: 8081, path: '/' }
-  ];
-  var PREFIX = 'tvpartyspiel-x7/';
-
-  function $(id) { return document.getElementById(id); }
-  function setStatus(el, cls, text) { el.className = cls; el.textContent = text; }
-
-  function randomCode(n) {
-    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '';
-    for (var i = 0; i < n; i++) { s += chars.charAt(Math.floor(Math.random() * chars.length)); }
-    return s;
-  }
-
-  function getParam(name) {
-    var m = new RegExp('[?&]' + name + '=([^&#]*)').exec(window.location.search);
-    return m ? decodeURIComponent(m[1]) : null;
-  }
-
-  // ---------- MQTT: verbindet sich mit dem ersten erreichbaren öffentlichen Broker ----------
-  function connectMqtt(onReady, onFail, onMessage) {
-    if (typeof Paho === 'undefined') { onFail('MQTT-Bibliothek konnte nicht geladen werden'); return; }
-    var idx = 0;
-    function tryNext() {
-      if (idx >= BROKERS.length) { onFail('kein Broker erreichbar'); return; }
-      var b = BROKERS[idx++];
-      var client;
-      try {
-        client = new Paho.Client(b.host, b.port, b.path, 'tvps-' + randomCode(10));
-      } catch (e) { tryNext(); return; }
-      client.onMessageArrived = function (msg) {
-        var data;
-        try { data = JSON.parse(msg.payloadString); } catch (e) { return; }
-        onMessage(msg.destinationName, data);
-      };
-      client.onConnectionLost = function (resp) {
-        if (resp.errorCode !== 0) { onFail('Verbindung verloren: ' + resp.errorMessage); }
-      };
-      client.connect({
-        useSSL: true,
-        timeout: 8,
-        keepAliveInterval: 30,
-        onSuccess: function () {
-          var send = function (topic, obj) {
-            var m = new Paho.Message(JSON.stringify(obj));
-            m.destinationName = topic;
-            client.send(m);
-          };
-          onReady(client, send, b.host);
-        },
-        onFailure: function () { tryNext(); }
-      });
-    }
-    tryNext();
-  }
-
-  // ---------- WebRTC: lokaler Test mit zwei Verbindungen im selben Browser ----------
-  function testWebRTC(cb) {
-    var finished = false;
-    function done(ok, txt) { if (!finished) { finished = true; cb(ok, txt); } }
-    var PC = window.RTCPeerConnection || window.webkitRTCPeerConnection;
-    if (!PC) { done(false, 'nicht vorhanden'); return; }
-    try {
-      var a = new PC(), b = new PC();
-      var ch = a.createDataChannel('test');
-      a.onicecandidate = function (e) { if (e.candidate) { b.addIceCandidate(e.candidate); } };
-      b.onicecandidate = function (e) { if (e.candidate) { a.addIceCandidate(e.candidate); } };
-      b.ondatachannel = function (e) {
-        e.channel.onmessage = function (m) { if (m.data === 'ping') { done(true, 'funktioniert'); } };
-      };
-      ch.onopen = function () { ch.send('ping'); };
-      a.createOffer()
-        .then(function (o) { return a.setLocalDescription(o); })
-        .then(function () { return b.setRemoteDescription(a.localDescription); })
-        .then(function () { return b.createAnswer(); })
-        .then(function (an) { return b.setLocalDescription(an); })
-        .then(function () { return a.setRemoteDescription(b.localDescription); })
-        ['catch'](function (err) { done(false, 'Fehler: ' + err); });
-      setTimeout(function () { done(false, 'Zeitüberschreitung'); }, 8000);
-    } catch (e) { done(false, 'Fehler: ' + e.message); }
-  }
-
-  // ======================= TV-Modus =======================
-  function startTV() {
-    $('tv').className = '';
-    $('ua').textContent = 'Browser: ' + navigator.userAgent;
-
-    var room = randomCode(8);
-    var base = window.location.href.split('?')[0].split('#')[0];
-    var phoneUrl = base + '?room=' + room;
-    $('roomtxt').textContent = 'Raumcode: ' + room;
-
-    if (typeof QRCode !== 'undefined') {
-      new QRCode($('qr'), { text: phoneUrl, width: 420, height: 420 });
-    } else {
-      $('qr').textContent = phoneUrl;
-    }
-
-    testWebRTC(function (ok, txt) { setStatus($('st-webrtc'), ok ? 'ok' : 'bad', txt); });
-
-    var players = {};
-    function renderPlayers() {
-      var names = [];
-      for (var k in players) { if (players.hasOwnProperty(k)) { names.push(players[k]); } }
-      $('players').textContent = names.length ? 'Verbunden: ' + names.join(', ') : 'Noch keine Handys verbunden.';
-    }
-
-    connectMqtt(
-      function (client, send, host) {
-        setStatus($('st-mqtt'), 'ok', 'verbunden (' + host + ')');
-        client.subscribe(PREFIX + room + '/tv');
-        window._tvSend = send;
-      },
-      function (err) { setStatus($('st-mqtt'), 'bad', err); },
-      function (topic, data) {
-        if (data.type === 'hello' || data.type === 'ping') {
-          players[data.id] = data.name || 'Unbekannt';
-          renderPlayers();
-        }
-        if (data.type === 'ping') {
-          $('log').textContent = 'Ping von ' + (data.name || 'Unbekannt') + ' empfangen ✔';
-          window._tvSend(PREFIX + room + '/phone/' + data.id, { type: 'pong', t: data.t });
-        }
-      }
-    );
-  }
-
-  // ======================= Handy-Modus =======================
-  function startPhone(room) {
-    $('phone').className = '';
-    var myId = randomCode(10);
-    var sendFn = null;
-
-    connectMqtt(
-      function (client, send, host) {
-        sendFn = send;
-        client.subscribe(PREFIX + room + '/phone/' + myId);
-        setStatus($('pst-mqtt'), 'ok', 'verbunden (' + host + ')');
-        $('pbtn').disabled = false;
-      },
-      function (err) { setStatus($('pst-mqtt'), 'bad', err); },
-      function (topic, data) {
-        if (data.type === 'pong') {
-          var ms = Date.now() - data.t;
-          $('presult').innerHTML = '<span class="ok">Antwort vom TV nach ' + ms + ' ms ✔</span>';
-        }
-      }
-    );
-
-    $('pbtn').onclick = function () {
-      if (!sendFn) { return; }
-      var name = $('pname').value.replace(/^\s+|\s+$/g, '') || 'Handy';
-      $('presult').innerHTML = '<span class="wait">Warte auf Antwort vom TV …</span>';
-      sendFn(PREFIX + room + '/tv', { type: 'ping', id: myId, name: name, t: Date.now() });
-      setTimeout(function () {
-        if ($('presult').textContent.indexOf('Warte') === 0) {
-          $('presult').innerHTML = '<span class="bad">Keine Antwort vom TV. Ist die Testseite dort noch offen?</span>';
-        }
-      }, 6000);
-    };
-  }
-
-  var room = getParam('room');
-  if (room) { startPhone(room); } else { startTV(); }
-})();
+  (function () {
+    var room = PS.getParam('room');
+    if (room) { PS.startPhone(room); } else { PS.startTV(); }
+  })();
 </script>
 </body>
 </html>

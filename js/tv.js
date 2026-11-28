@@ -1,0 +1,298 @@
+/* TV-Seite: Lobby, Modus-Menü, Spielleitung. */
+
+PS.MODES = [
+  { id: 'schaetzen', name: 'Schätz-Duell', desc: 'Wer schätzt am nächsten dran?', ready: true },
+  { id: 'bluff',     name: 'Bluff-Quiz',   desc: 'Erfinde Antworten, finde die echte.', ready: false },
+  { id: 'musik',     name: 'Musik-Raten',  desc: 'Erkenne den Song.', ready: false },
+  { id: 'malen',     name: 'Mal-und-Rate', desc: 'Zeichnen am Handy, raten am TV.', ready: false }
+];
+
+PS.startTV = function () {
+  var $ = PS.$;
+  $('tv').className = 'tv';
+
+  var ROUNDS = 10, SECONDS = 30;
+  var room = PS.store.get('ps_tv_room');
+  if (!room) { room = PS.randomCode(8); PS.store.set('ps_tv_room', room); }
+  var base = window.location.href.split('?')[0].split('#')[0];
+  var phoneUrl = base + '?room=' + room;
+  var T = PS.PREFIX + room;
+
+  var players = {};   // id -> { id, name, score }
+  var order = [];     // Beitrittsreihenfolge, erster = Spielleiter
+  var send = null;
+  var connected = false;
+
+  var state = { phase: 'lobby', mode: 'schaetzen' };
+  var game = null;
+  var tick = null;
+
+  // ---------- Hilfen ----------
+  function hostId() { return order.length ? order[0] : null; }
+  function playerList() {
+    var arr = [];
+    for (var i = 0; i < order.length; i++) { arr.push(players[order[i]]); }
+    return arr;
+  }
+  function ranking() {
+    return playerList().slice().sort(function (a, b) { return b.score - a.score; });
+  }
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  // ---------- Status an alle Handys ----------
+  function broadcast() {
+    if (!send) { return; }
+    var msg = {
+      type: 'state', phase: state.phase, mode: state.mode, hostId: hostId(),
+      players: playerList()
+    };
+    if (game) {
+      msg.round = game.idx + 1;
+      msg.total = game.questions.length;
+      if (state.phase === 'question') {
+        var q = game.questions[game.idx];
+        msg.q = { text: q.q, unit: q.unit };
+        msg.endsIn = Math.max(0, game.endAt - Date.now());
+        msg.answered = Object.keys(game.answers);
+      }
+      if (state.phase === 'reveal') { msg.reveal = game.reveal; }
+    }
+    send(T + '/all', msg);
+  }
+
+  // ---------- Spielablauf ----------
+  function startGame() {
+    if (order.length === 0) { flash('Erst muss mindestens ein Handy beitreten.'); return; }
+    for (var i = 0; i < order.length; i++) { players[order[i]].score = 0; }
+    game = { questions: shuffle(SCHAETZFRAGEN).slice(0, ROUNDS), idx: 0, answers: {}, endAt: 0, reveal: null };
+    nextQuestion();
+  }
+
+  function nextQuestion() {
+    if (game.idx >= game.questions.length) { state.phase = 'final'; stopTick(); update(); return; }
+    game.answers = {};
+    game.reveal = null;
+    game.endAt = Date.now() + SECONDS * 1000;
+    state.phase = 'question';
+    startTick();
+    update();
+  }
+
+  function onAnswer(id, round, value) {
+    if (state.phase !== 'question' || !game || round !== game.idx + 1) { return; }
+    if (!players[id] || typeof value !== 'number' || isNaN(value)) { return; }
+    game.answers[id] = value;
+    if (Object.keys(game.answers).length >= order.length) { reveal(); }
+    else { update(); }
+  }
+
+  function reveal() {
+    stopTick();
+    var q = game.questions[game.idx];
+    var res = [];
+    for (var id in game.answers) {
+      if (game.answers.hasOwnProperty(id) && players[id]) {
+        res.push({ id: id, name: players[id].name, value: game.answers[id],
+                   dist: Math.abs(game.answers[id] - q.a), points: 0 });
+      }
+    }
+    res.sort(function (a, b) { return a.dist - b.dist; });
+    // 3/2/1 Punkte für die drei besten Abstände (Gleichstand = gleiche Punkte), Volltreffer +2
+    var group = -1, lastDist = null;
+    for (var i = 0; i < res.length; i++) {
+      if (res[i].dist !== lastDist) { group++; lastDist = res[i].dist; }
+      res[i].points = group < 3 ? 3 - group : 0;
+      if (res[i].dist === 0) { res[i].points += 2; res[i].exact = true; }
+      players[res[i].id].score += res[i].points;
+    }
+    game.reveal = { answer: q.a, unit: q.unit, question: q.q, results: res };
+    state.phase = 'reveal';
+    update();
+  }
+
+  function advance() {
+    if (state.phase === 'lobby') { startGame(); }
+    else if (state.phase === 'question') { reveal(); }
+    else if (state.phase === 'reveal') { game.idx++; nextQuestion(); }
+    else if (state.phase === 'final') { game = null; state.phase = 'lobby'; update(); }
+  }
+
+  function toLobby() { stopTick(); game = null; state.phase = 'lobby'; update(); }
+
+  function startTick() {
+    stopTick();
+    tick = setInterval(function () {
+      if (state.phase !== 'question') { return; }
+      if (Date.now() >= game.endAt) { reveal(); } else { renderCountdown(); }
+    }, 250);
+  }
+  function stopTick() { if (tick) { clearInterval(tick); tick = null; } }
+
+  // ---------- Darstellung ----------
+  var flashTimer = null;
+  function flash(text) {
+    $('tv-flash').textContent = text;
+    $('tv-flash').className = 'flash';
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () { $('tv-flash').className = 'flash hidden'; }, 3000);
+  }
+
+  function update() { render(); broadcast(); }
+
+  function render() {
+    var screens = ['lobby', 'question', 'reveal', 'final'];
+    for (var i = 0; i < screens.length; i++) {
+      $('tv-' + screens[i]).className = (state.phase === screens[i]) ? 'screen' : 'screen hidden';
+    }
+    if (state.phase === 'lobby') { renderLobby(); }
+    if (state.phase === 'question') { renderQuestion(); }
+    if (state.phase === 'reveal') { renderReveal(); }
+    if (state.phase === 'final') { renderFinal(); }
+  }
+
+  function renderLobby() {
+    var html = '';
+    for (var i = 0; i < PS.MODES.length; i++) {
+      var m = PS.MODES[i];
+      html += '<div class="mode' + (m.id === state.mode ? ' selected' : '') + (m.ready ? '' : ' soon') + '">' +
+              '<div class="mode-name">' + PS.esc(m.name) + '</div>' +
+              '<div class="mode-desc">' + (m.ready ? PS.esc(m.desc) : 'kommt bald') + '</div></div>';
+    }
+    $('tv-modes').innerHTML = html;
+
+    var pl = playerList();
+    if (!pl.length) {
+      $('tv-players').innerHTML = '<div class="muted">Noch niemand da. QR-Code scannen!</div>';
+    } else {
+      var p = '';
+      for (var j = 0; j < pl.length; j++) {
+        p += '<span class="chip">' + PS.esc(pl[j].name) + (j === 0 ? ' ★' : '') + '</span>';
+      }
+      $('tv-players').innerHTML = p;
+    }
+    $('tv-conn').textContent = connected ? '' : 'Verbinde mit dem Server …';
+  }
+
+  function renderQuestion() {
+    var q = game.questions[game.idx];
+    $('tv-q-round').textContent = 'Frage ' + (game.idx + 1) + ' von ' + game.questions.length;
+    $('tv-q-text').textContent = q.q;
+    $('tv-q-unit').textContent = q.unit ? 'Antwort in ' + q.unit : '';
+    var pl = playerList(), html = '';
+    for (var i = 0; i < pl.length; i++) {
+      var done = game.answers.hasOwnProperty(pl[i].id);
+      html += '<span class="chip' + (done ? ' done' : '') + '">' + PS.esc(pl[i].name) + (done ? ' ✔' : '') + '</span>';
+    }
+    $('tv-q-players').innerHTML = html;
+    renderCountdown();
+  }
+
+  function renderCountdown() {
+    var left = Math.max(0, game.endAt - Date.now());
+    $('tv-q-time').textContent = Math.ceil(left / 1000);
+    $('tv-q-bar').style.width = (left / (SECONDS * 1000) * 100) + '%';
+  }
+
+  function renderReveal() {
+    var r = game.reveal;
+    $('tv-r-round').textContent = 'Frage ' + (game.idx + 1) + ' von ' + game.questions.length;
+    $('tv-r-question').textContent = r.question;
+    $('tv-r-answer').textContent = PS.fmt(r.answer) + (r.unit ? ' ' + r.unit : '');
+    var html = '';
+    if (!r.results.length) { html = '<div class="muted">Niemand hat geantwortet.</div>'; }
+    for (var i = 0; i < r.results.length; i++) {
+      var x = r.results[i];
+      html += '<div class="row' + (x.points > 0 ? ' win' : '') + '">' +
+              '<span class="r-name">' + PS.esc(x.name) + '</span>' +
+              '<span class="r-val">' + PS.fmt(x.value) + '</span>' +
+              '<span class="r-pts">' + (x.exact ? 'Volltreffer! ' : '') + (x.points ? '+' + x.points : '') + '</span></div>';
+    }
+    $('tv-r-results').innerHTML = html;
+    $('tv-r-score').innerHTML = scoreHtml();
+    $('tv-r-next').textContent = (game.idx + 1 >= game.questions.length) ? 'Zum Endstand' : 'Nächste Frage';
+  }
+
+  function scoreHtml() {
+    var rk = ranking(), html = '';
+    for (var i = 0; i < rk.length; i++) {
+      html += '<div class="row"><span class="r-name">' + (i + 1) + '. ' + PS.esc(rk[i].name) +
+              '</span><span class="r-pts">' + rk[i].score + '</span></div>';
+    }
+    return html;
+  }
+
+  function renderFinal() {
+    var rk = ranking();
+    $('tv-f-winner').textContent = rk.length ? rk[0].name + ' gewinnt!' : 'Spiel beendet';
+    $('tv-f-score').innerHTML = scoreHtml();
+  }
+
+  // ---------- Eingaben ----------
+  function onMessage(topic, data) {
+    if (!data || !data.id) { return; }
+    if (data.type === 'join') {
+      var name = String(data.name || 'Spieler').slice(0, 20);
+      if (!players[data.id]) {
+        players[data.id] = { id: data.id, name: name, score: 0 };
+        order.push(data.id);
+      } else {
+        players[data.id].name = name;
+      }
+      update();
+    } else if (data.type === 'answer') {
+      onAnswer(data.id, data.round, data.value);
+    } else if (data.type === 'control' && data.id === hostId()) {
+      if (data.action === 'next') { advance(); }
+      if (data.action === 'lobby') { toLobby(); }
+    } else if (data.type === 'leave' && players[data.id]) {
+      delete players[data.id];
+      order.splice(order.indexOf(data.id), 1);
+      if (state.phase === 'question' && game && Object.keys(game.answers).length >= order.length && order.length) { reveal(); }
+      else { update(); }
+    }
+  }
+
+  // Fernbedienung: OK = weiter, Zurück = Menü
+  document.addEventListener('keydown', function (e) {
+    if (e.target && e.target.tagName === 'BUTTON') { return; } // Klick erledigt das schon
+    if (e.keyCode === 13) { e.preventDefault(); advance(); }
+    if (e.keyCode === 10009 || e.keyCode === 8) { if (state.phase !== 'lobby') { e.preventDefault(); toLobby(); } }
+  });
+
+  var btns = document.querySelectorAll('[data-act]');
+  for (var b = 0; b < btns.length; b++) {
+    btns[b].onclick = function () {
+      var act = this.getAttribute('data-act');
+      if (act === 'next') { advance(); }
+      if (act === 'lobby') { toLobby(); }
+      if (act === 'full') {
+        var el = document.documentElement;
+        var fn = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (fn) { try { fn.call(el); } catch (e) {} }
+      }
+    };
+  }
+
+  // QR-Code
+  $('tv-room').textContent = 'Raumcode: ' + room;
+  if (typeof QRCode !== 'undefined') {
+    new QRCode($('tv-qr'), { text: phoneUrl, width: 360, height: 360 });
+  } else {
+    $('tv-qr').textContent = phoneUrl;
+  }
+
+  render();
+
+  PS.connect({
+    subscribe: [T + '/tv'],
+    onReady: function (s) { send = s; connected = true; update(); },
+    onFail: function (txt) { connected = false; $('tv-conn').textContent = txt; },
+    onMessage: onMessage
+  });
+};

@@ -1,0 +1,154 @@
+/* Handy-Seite: Beitreten, Antworten, Spielleitung für den ersten Spieler. */
+
+PS.startPhone = function (room) {
+  var $ = PS.$;
+  $('phone').className = 'phone';
+
+  var T = PS.PREFIX + room;
+  var myId = PS.store.get('ps_id_' + room);
+  if (!myId) { myId = PS.randomCode(10); PS.store.set('ps_id_' + room, myId); }
+  var myName = PS.store.getLocal('ps_name') || '';
+  var joined = !!PS.store.get('ps_joined_' + room);
+
+  var send = null;
+  var st = null;             // letzter Status vom TV
+  var sentRound = 0;         // Runde, in der ich schon geantwortet habe
+  var sentValue = null;
+  var countdown = null;
+  var seenTv = false;
+
+  $('p-name').value = myName;
+
+  function show(id) {
+    var s = ['p-join', 'p-wait', 'p-question', 'p-reveal', 'p-final'];
+    for (var i = 0; i < s.length; i++) { $(s[i]).className = (s[i] === id) ? 'screen' : 'screen hidden'; }
+  }
+  function isHost() { return st && st.hostId === myId; }
+  function me() {
+    if (!st) { return null; }
+    for (var i = 0; i < st.players.length; i++) { if (st.players[i].id === myId) { return st.players[i]; } }
+    return null;
+  }
+  function setStatus(txt, cls) { $('p-status').textContent = txt; $('p-status').className = 'status ' + (cls || ''); }
+
+  function join() {
+    var n = $('p-name').value.replace(/^\s+|\s+$/g, '');
+    if (!n) { $('p-name').focus(); return; }
+    myName = n.slice(0, 20);
+    PS.store.setLocal('ps_name', myName);
+    PS.store.set('ps_joined_' + room, '1');
+    joined = true;
+    sendJoin();
+    show('p-wait');
+    $('p-wait-text').textContent = 'Verbinde mit dem TV …';
+    setTimeout(function () {
+      if (!seenTv) { $('p-wait-text').textContent = 'TV nicht gefunden. Ist das Spiel am TV geöffnet? QR-Code ggf. neu scannen.'; }
+    }, 6000);
+  }
+  function sendJoin() { if (send && joined) { send(T + '/tv', { type: 'join', id: myId, name: myName }); } }
+  function control(action) { if (send) { send(T + '/tv', { type: 'control', id: myId, action: action }); } }
+
+  function render() {
+    if (!joined) { show('p-join'); return; }
+    if (!st) { show('p-wait'); return; }
+    if (!me()) { sendJoin(); }   // TV wurde neu geladen → neu anmelden
+
+    clearInterval(countdown);
+    var ph = st.phase;
+
+    if (ph === 'lobby') {
+      show('p-wait');
+      var names = [];
+      for (var i = 0; i < st.players.length; i++) { names.push(st.players[i].name); }
+      $('p-wait-text').innerHTML = 'Du bist dabei, <b>' + PS.esc(myName) + '</b>!<br><span class="muted">Mitspieler: ' +
+        PS.esc(names.join(', ')) + '</span>';
+      $('p-host').className = isHost() ? '' : 'hidden';
+      $('p-start').textContent = 'Schätz-Duell starten';
+      $('p-start').onclick = function () { control('next'); };
+      $('p-guest').className = isHost() ? 'muted hidden' : 'muted';
+    }
+
+    if (ph === 'question') {
+      show('p-question');
+      $('p-q-round').textContent = 'Frage ' + st.round + ' von ' + st.total;
+      $('p-q-text').textContent = st.q.text;
+      $('p-q-unit').textContent = st.q.unit ? 'in ' + st.q.unit : '';
+      var answered = st.answered && st.answered.indexOf(myId) >= 0;
+      if (answered || sentRound === st.round) {
+        $('p-q-form').className = 'hidden';
+        $('p-q-sent').className = '';
+        $('p-q-sent').innerHTML = 'Deine Schätzung: <b>' + PS.fmt(sentValue) + '</b><br><span class="muted">Warte auf die anderen …</span>';
+      } else {
+        $('p-q-form').className = '';
+        $('p-q-sent').className = 'hidden';
+        $('p-q-err').textContent = '';
+      }
+      var end = Date.now() + (st.endsIn || 0);
+      var upd = function () { $('p-q-time').textContent = Math.max(0, Math.ceil((end - Date.now()) / 1000)) + ' s'; };
+      upd();
+      countdown = setInterval(upd, 250);
+    }
+
+    if (ph === 'reveal') {
+      show('p-reveal');
+      var r = st.reveal;
+      $('p-r-answer').textContent = PS.fmt(r.answer) + (r.unit ? ' ' + r.unit : '');
+      var mine = null;
+      for (var k = 0; k < r.results.length; k++) { if (r.results[k].id === myId) { mine = r.results[k]; } }
+      if (mine) {
+        $('p-r-mine').innerHTML = 'Deine Schätzung: <b>' + PS.fmt(mine.value) + '</b><br>' +
+          (mine.points ? '<span class="good">+' + mine.points + ' Punkte' + (mine.exact ? ' – Volltreffer!' : '') + '</span>'
+                       : '<span class="muted">Diesmal keine Punkte</span>');
+      } else {
+        $('p-r-mine').innerHTML = '<span class="muted">Keine Antwort abgegeben</span>';
+      }
+      var m = me();
+      $('p-r-total').textContent = m ? 'Gesamt: ' + m.score + ' Punkte' : '';
+      $('p-r-host').className = isHost() ? '' : 'hidden';
+      $('p-r-next').textContent = st.round >= st.total ? 'Zum Endstand' : 'Nächste Frage';
+    }
+
+    if (ph === 'final') {
+      show('p-final');
+      var rk = st.players.slice().sort(function (a, b) { return b.score - a.score; });
+      var html = '';
+      for (var j = 0; j < rk.length; j++) {
+        html += '<div class="row' + (rk[j].id === myId ? ' me' : '') + '"><span>' + (j + 1) + '. ' + PS.esc(rk[j].name) +
+                '</span><span>' + rk[j].score + '</span></div>';
+      }
+      $('p-f-list').innerHTML = html;
+      $('p-f-host').className = isHost() ? '' : 'hidden';
+    }
+  }
+
+  function submitAnswer() {
+    var v = PS.parseNumber($('p-q-input').value);
+    if (isNaN(v)) { $('p-q-err').textContent = 'Bitte eine Zahl eingeben.'; return; }
+    sentRound = st.round;
+    sentValue = v;
+    send(T + '/tv', { type: 'answer', id: myId, round: st.round, value: v });
+    $('p-q-input').value = '';
+    render();
+  }
+
+  $('p-join-btn').onclick = join;
+  $('p-name').onkeydown = function (e) { if (e.keyCode === 13) { join(); } };
+  $('p-q-btn').onclick = submitAnswer;
+  $('p-q-input').onkeydown = function (e) { if (e.keyCode === 13) { submitAnswer(); } };
+  $('p-r-next').onclick = function () { control('next'); };
+  $('p-f-lobby').onclick = function () { control('next'); };
+
+  render();
+
+  PS.connect({
+    subscribe: [T + '/all'],
+    onReady: function (s) { send = s; setStatus('verbunden', 'good'); sendJoin(); },
+    onFail: function (txt) { setStatus(txt, 'bad'); },
+    onMessage: function (topic, data) {
+      if (data.type !== 'state') { return; }
+      seenTv = true;
+      st = data;
+      render();
+    }
+  });
+};
