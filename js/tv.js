@@ -1,18 +1,30 @@
 /* TV-Seite: Lobby, Modus-Menü, Spielleitung. */
 
 PS.MODES = [
-  { id: 'schaetzen', name: 'Schätz-Duell', desc: 'Wer schätzt am nächsten dran?', ready: true },
+  { id: 'schaetzen', name: 'Schätz-Duell', desc: 'Wer schätzt am nächsten dran?', ready: true, def: 7,
+    rounds: [{ n: 5, l: 'Kurz', s: '5 Fragen' }, { n: 7, l: 'Normal', s: '7 Fragen' }, { n: 10, l: 'Lang', s: '10 Fragen' }] },
   { id: 'bluff',     name: 'Bluff-Quiz',   desc: 'Erfinde Antworten, finde die echte.', ready: false },
   { id: 'musik',     name: 'Musik-Raten',  desc: 'Erkenne den Song.', ready: false },
-  { id: 'malen',     name: 'Mal-und-Rate', desc: 'Zeichnen am Handy, raten am TV.', ready: false }
+  // n = 0 heißt: jeder malt einmal
+  { id: 'malen',     name: 'Mal-und-Rate', desc: 'Einer malt am Handy, alle raten laut.', ready: true, def: 6,
+    rounds: [{ n: 4, l: 'Kurz', s: '4 Züge' }, { n: 6, l: 'Normal', s: '6 Züge' }, { n: 0, l: 'Lang', s: 'Jeder 1×' }] }
 ];
+PS.modeById = function (id) {
+  for (var i = 0; i < PS.MODES.length; i++) { if (PS.MODES[i].id === id) { return PS.MODES[i]; } }
+  return PS.MODES[0];
+};
+PS.readyModes = function () {
+  var r = [];
+  for (var i = 0; i < PS.MODES.length; i++) { if (PS.MODES[i].ready) { r.push(PS.MODES[i]); } }
+  return r;
+};
 
 PS.startTV = function () {
   var $ = PS.$;
   $('tv').className = 'tv';
 
-  var SECONDS = 25;
-  var ROUND_OPTIONS = [5, 7, 10];
+  var SECONDS = 25;          // Schätz-Duell: Zeit pro Frage
+  var DRAW_SECONDS = 120;    // Mal-und-Rate: Zeit pro Zeichnung
   var room = PS.store.get('ps_tv_room');
   if (!room) { room = PS.randomCode(8); PS.store.set('ps_tv_room', room); }
   var base = window.location.href.split('?')[0].split('#')[0];
@@ -24,9 +36,12 @@ PS.startTV = function () {
   var send = null;
   var connected = false;
 
-  var state = { phase: 'lobby', mode: 'schaetzen', rounds: 7 };
+  var savedMode = PS.store.getLocal('ps_mode');
+  var state = { phase: 'lobby', mode: (savedMode && PS.modeById(savedMode).id === savedMode && PS.modeById(savedMode).ready) ? savedMode : 'schaetzen', roundsBy: {} };
+  for (var mi = 0; mi < PS.MODES.length; mi++) { if (PS.MODES[mi].ready) { state.roundsBy[PS.MODES[mi].id] = PS.MODES[mi].def; } }
   var game = null;
   var tick = null;
+  var board = PS.board($('tv-m-canvas'));
 
   // ---------- Hilfen ----------
   function av(p, cls) { return PS.avatarHtml(p.avatar, p.name, cls); }
@@ -62,16 +77,18 @@ PS.startTV = function () {
     }
     return a;
   }
+  function isMalen() { return game && game.mode === 'malen'; }
+  function curRounds() { return state.roundsBy[state.mode]; }
 
   // ---------- Status an alle Handys ----------
   function broadcast() {
     if (!send) { return; }
     if (suspense) { return; }   // Ergebnis erst nach dem Trommelwirbel verraten
     var msg = {
-      type: 'state', phase: state.phase, mode: state.mode, hostId: hostId(),
-      players: playerList(), rounds: state.rounds
+      type: 'state', phase: state.phase, mode: game ? game.mode : state.mode, hostId: hostId(),
+      players: playerList(), rounds: curRounds()
     };
-    if (game) {
+    if (game && game.mode === 'schaetzen') {
       msg.round = game.idx + 1;
       msg.total = game.questions.length;
       if (state.phase === 'question') {
@@ -82,14 +99,31 @@ PS.startTV = function () {
       }
       if (state.phase === 'reveal') { msg.reveal = game.reveal; }
     }
+    if (isMalen()) {
+      msg.round = game.turn;
+      msg.total = game.total;
+      msg.drawerId = game.drawerId;
+      if (state.phase === 'm-draw') { msg.endsIn = Math.max(0, game.endAt - Date.now()); }
+      if (state.phase === 'm-reveal') { msg.reveal = game.reveal; }
+    }
     send(T + '/all', msg);
+    sendSecret();
+  }
+
+  // Den Begriff bekommt nur das Handy des Zeichners
+  function sendSecret() {
+    if (!send || !isMalen() || !game.drawerId) { return; }
+    var to = T + '/p/' + game.drawerId;
+    if (state.phase === 'm-choose') { send(to, { type: 'secret', turn: game.turn, options: game.options }); }
+    if (state.phase === 'm-draw') { send(to, { type: 'secret', turn: game.turn, word: game.word }); }
   }
 
   // ---------- Spielablauf ----------
   function startGame() {
     if (order.length === 0) { flash('Erst muss mindestens ein Handy beitreten.'); return; }
+    if (state.mode === 'malen') { startMalen(); return; }
     for (var i = 0; i < order.length; i++) { players[order[i]].score = 0; }
-    game = { questions: shuffle(SCHAETZFRAGEN).slice(0, state.rounds), idx: 0, answers: {}, endAt: 0, reveal: null };
+    game = { mode: 'schaetzen', questions: shuffle(SCHAETZFRAGEN).slice(0, curRounds()), idx: 0, answers: {}, endAt: 0, reveal: null };
     nextQuestion();
   }
 
@@ -99,7 +133,7 @@ PS.startTV = function () {
     game.reveal = null;
     game.endAt = Date.now() + SECONDS * 1000;
     state.phase = 'question';
-    startTick();
+    startTick(function () { reveal(true); });
     update();
   }
 
@@ -150,6 +184,108 @@ PS.startTV = function () {
     }, (delay + 2.0) * 1000);
   }
 
+  // ---------- Mal-und-Rate ----------
+  function startMalen() {
+    if (order.length < 2) { flash('Für Mal-und-Rate braucht es mindestens 2 Spieler.'); return; }
+    for (var i = 0; i < order.length; i++) { players[order[i]].score = 0; }
+    game = { mode: 'malen', turn: 0, total: curRounds() || order.length, words: shuffle(MALBEGRIFFE), wi: 0,
+             drawerId: null, options: [], word: null, endAt: 0, strokes: [], seq: 0, reveal: null, lastSyncAsk: 0 };
+    nextTurn();
+  }
+
+  function takeWord() {
+    if (game.wi >= game.words.length) { game.words = shuffle(MALBEGRIFFE); game.wi = 0; }
+    return game.words[game.wi++];
+  }
+
+  function nextTurn() {
+    stopTick();
+    if (game.turn >= game.total) { goFinal(); return; }
+    game.turn++;
+    game.drawerId = order[(game.turn - 1) % order.length];
+    game.options = [];
+    while (game.options.length < 3) {
+      var w = takeWord();
+      if (game.options.indexOf(w) < 0) { game.options.push(w); }
+    }
+    game.word = null; game.strokes = []; game.seq = 0; game.reveal = null;
+    state.phase = 'm-choose';
+    update();
+  }
+
+  function chooseWord(idx) {
+    if (state.phase !== 'm-choose') { return; }
+    if (!(idx >= 0 && idx < game.options.length)) { idx = Math.floor(Math.random() * game.options.length); }
+    game.word = game.options[idx];
+    game.strokes = []; game.seq = 0;
+    game.endAt = Date.now() + DRAW_SECONDS * 1000;
+    state.phase = 'm-draw';
+    startTick(function () { endTurn(null, true); });
+    PS.sound.join();
+    update();
+  }
+
+  // winnerId = wer es erraten hat (null = keiner)
+  function endTurn(winnerId, timeUp) {
+    if (state.phase !== 'm-draw') { return; }
+    stopTick();
+    var d = players[game.drawerId];
+    var w = (winnerId && winnerId !== game.drawerId) ? players[winnerId] : null;
+    if (w) { w.score += 2; if (d) { d.score += 1; } }
+    game.reveal = { word: game.word, winnerId: w ? w.id : null, winnerName: w ? w.name : '',
+                    drawerId: game.drawerId, drawerName: d ? d.name : '', timeUp: !!timeUp };
+    state.phase = 'm-reveal';
+    if (w) { PS.sound.fanfare(); } else { PS.sound.gong(); }
+    update();
+  }
+
+  // Striche vom Handy des Zeichners
+  function onDraw(data) {
+    if (!isMalen() || state.phase !== 'm-draw' || data.id !== game.drawerId || data.turn !== game.turn) { return; }
+    if (data.seq <= game.seq) { return; }                 // doppelt
+    if (data.seq !== game.seq + 1) { askSync(); return; } // etwas fehlt → alles neu anfordern
+    game.seq = data.seq;
+    var ops = data.ops || [], full = false;
+    for (var i = 0; i < ops.length; i++) {
+      var o = ops[i];
+      if (o[0] === 's') {
+        var s = { k: o[1], c: o[2], w: o[3], p: [o[4], o[5]] };
+        game.strokes.push(s);
+        if (!full) { board.stroke(s, 0); }
+      } else if (o[0] === 'p') {
+        var st = findStroke(o[1]);
+        if (!st) { continue; }
+        var from = st.p.length / 2;
+        for (var j = 2; j + 1 < o.length; j += 2) { st.p.push(o[j], o[j + 1]); }
+        if (!full) { board.stroke(st, from); }
+      } else if (o[0] === 'u') {
+        for (var u = game.strokes.length - 1; u >= 0; u--) {
+          if (game.strokes[u].k === o[1]) { game.strokes.splice(u, 1); break; }
+        }
+        full = true;
+      } else if (o[0] === 'c') {
+        game.strokes = []; full = true;
+      }
+    }
+    if (full) { board.redraw(game.strokes); }
+  }
+  function findStroke(k) {
+    for (var i = game.strokes.length - 1; i >= 0; i--) { if (game.strokes[i].k === k) { return game.strokes[i]; } }
+    return null;
+  }
+  function askSync() {
+    if (Date.now() - game.lastSyncAsk < 1000) { return; }
+    game.lastSyncAsk = Date.now();
+    send(T + '/p/' + game.drawerId, { type: 'needsync', turn: game.turn });
+  }
+  function onDrawSync(data) {
+    if (!isMalen() || state.phase !== 'm-draw' || data.id !== game.drawerId || data.turn !== game.turn) { return; }
+    if (!data.strokes || data.seq < game.seq) { return; }
+    game.strokes = data.strokes; game.seq = data.seq;
+    board.redraw(game.strokes);
+  }
+
+  // ---------- Gemeinsam ----------
   function goFinal() {
     stopTick();
     clearTimeout(suspenseTimer); suspense = false;
@@ -160,26 +296,44 @@ PS.startTV = function () {
 
   function advance() {
     if (suspense) { return; }
-    if (state.phase === 'lobby') { startGame(); }
-    else if (state.phase === 'question') { reveal(false); }
-    else if (state.phase === 'reveal') { game.idx++; nextQuestion(); }
-    else if (state.phase === 'final') { game = null; state.phase = 'lobby'; update(); }
+    var ph = state.phase;
+    if (ph === 'lobby') { startGame(); }
+    else if (ph === 'question') { reveal(false); }
+    else if (ph === 'reveal') { game.idx++; nextQuestion(); }
+    else if (ph === 'm-choose') { chooseWord(-1); }        // Zufallsbegriff
+    else if (ph === 'm-draw') { endTurn(null, false); }     // Zug beenden, keiner hatte es
+    else if (ph === 'm-reveal') { nextTurn(); }
+    else if (ph === 'final') { game = null; state.phase = 'lobby'; update(); }
   }
 
   // Jederzeit zum Endstand springen (zählt nur die bisher vergebenen Punkte)
   function endGame() {
-    if (state.phase !== 'question' && state.phase !== 'reveal') { return; }
+    var ph = state.phase;
+    if (ph === 'lobby' || ph === 'final') { return; }
     goFinal();
   }
 
   function toLobby() { stopTick(); clearTimeout(suspenseTimer); suspense = false; game = null; state.phase = 'lobby'; update(); }
 
-  function startTick() {
+  function setMode(id) {
+    var m = PS.modeById(id);
+    if (state.phase !== 'lobby' || m.id !== id || !m.ready) { return; }
+    state.mode = id;
+    PS.store.setLocal('ps_mode', id);
+    update();
+  }
+  function stepMode(dir) {
+    var r = PS.readyModes(), i = 0;
+    for (var k = 0; k < r.length; k++) { if (r[k].id === state.mode) { i = k; } }
+    setMode(r[(i + dir + r.length) % r.length].id);
+  }
+
+  function startTick(onTimeUp) {
     stopTick();
     var lastSec = null;
     tick = setInterval(function () {
-      if (state.phase !== 'question') { return; }
-      if (Date.now() >= game.endAt) { reveal(true); return; }
+      if (!game) { return; }
+      if (Date.now() >= game.endAt) { stopTick(); onTimeUp(); return; }
       renderCountdown();
       var sec = Math.ceil((game.endAt - Date.now()) / 1000);
       if (sec !== lastSec && sec <= 5) { PS.sound.tick(sec <= 3); }
@@ -200,25 +354,32 @@ PS.startTV = function () {
   function update() { render(); broadcast(); }
 
   function render() {
-    var screens = ['lobby', 'question', 'reveal', 'final'];
+    var ph = state.phase;
+    var screen = (ph.indexOf('m-') === 0) ? 'malen' : ph;
+    var screens = ['lobby', 'question', 'reveal', 'final', 'malen'];
     for (var i = 0; i < screens.length; i++) {
-      $('tv-' + screens[i]).className = (state.phase === screens[i]) ? 'screen' : 'screen hidden';
+      $('tv-' + screens[i]).className = (screen === screens[i]) ? 'screen' : 'screen hidden';
     }
-    if (state.phase === 'lobby') { renderLobby(); }
-    if (state.phase === 'question') { renderQuestion(); }
-    if (state.phase === 'reveal') { renderReveal(); }
-    if (state.phase === 'final') { renderFinal(); }
+    if (ph === 'lobby') { renderLobby(); }
+    if (ph === 'question') { renderQuestion(); }
+    if (ph === 'reveal') { renderReveal(); }
+    if (ph === 'final') { renderFinal(); }
+    if (screen === 'malen') { renderMalen(); }
   }
 
   function renderLobby() {
     var html = '';
     for (var i = 0; i < PS.MODES.length; i++) {
       var m = PS.MODES[i];
-      html += '<div class="mode' + (m.id === state.mode ? ' selected' : '') + (m.ready ? '' : ' soon') + '">' +
+      html += '<div class="mode' + (m.id === state.mode ? ' selected' : '') + (m.ready ? '' : ' soon') + '" data-mode="' + m.id + '">' +
               '<div class="mode-name">' + PS.esc(m.name) + '</div>' +
               '<div class="mode-desc">' + (m.ready ? PS.esc(m.desc) : 'kommt bald') + '</div></div>';
     }
     $('tv-modes').innerHTML = html;
+    var tiles = $('tv-modes').querySelectorAll('.mode');
+    for (var t = 0; t < tiles.length; t++) {
+      tiles[t].onclick = function () { setMode(this.getAttribute('data-mode')); };
+    }
 
     var pl = playerList();
     if (!pl.length) {
@@ -231,7 +392,13 @@ PS.startTV = function () {
       $('tv-players').innerHTML = p;
     }
     $('tv-conn').textContent = connected ? '' : 'Verbinde mit dem Server …';
-    $('tv-settings').textContent = state.rounds + ' Fragen · ' + SECONDS + ' Sekunden pro Frage';
+    var n = curRounds();
+    if (state.mode === 'malen') {
+      $('tv-settings').textContent = PS.modeById('malen').name + ': ' + (n ? n + ' Züge' : 'Jeder malt einmal') +
+        ' · ' + DRAW_SECONDS + ' Sekunden pro Zeichnung';
+    } else {
+      $('tv-settings').textContent = PS.modeById('schaetzen').name + ': ' + n + ' Fragen · ' + SECONDS + ' Sekunden pro Frage';
+    }
   }
 
   function renderQuestion() {
@@ -250,6 +417,11 @@ PS.startTV = function () {
 
   function renderCountdown() {
     var left = Math.max(0, game.endAt - Date.now());
+    if (isMalen()) {
+      $('tv-m-time').textContent = Math.ceil(left / 1000);
+      $('tv-m-bar').style.width = (left / (DRAW_SECONDS * 1000) * 100) + '%';
+      return;
+    }
     $('tv-q-time').textContent = Math.ceil(left / 1000);
     $('tv-q-bar').style.width = (left / (SECONDS * 1000) * 100) + '%';
   }
@@ -282,6 +454,45 @@ PS.startTV = function () {
     $('tv-r-end').className = last ? 'hidden' : '';
   }
 
+  function renderMalen() {
+    var ph = state.phase, d = players[game.drawerId];
+    var dName = d ? d.name : (game.reveal ? game.reveal.drawerName : '');
+    $('tv-m-round').textContent = 'Zug ' + game.turn + ' von ' + game.total;
+    $('tv-m-drawer').innerHTML = (d ? av(d) : '') + '<b>' + PS.esc(dName) + '</b> ' +
+      (ph === 'm-choose' ? 'sucht aus …' : (ph === 'm-draw' ? 'malt' : 'hat gemalt'));
+    $('tv-m-live').className = ph === 'm-draw' ? '' : 'hidden';
+    $('tv-m-result').className = ph === 'm-reveal' ? 'm-result' : 'hidden';
+
+    if (ph === 'm-choose') {
+      board.clear();
+      $('tv-m-overlay').className = 'm-overlay';
+      $('tv-m-overlay').innerHTML = (d ? av(d, 'big') + '<br>' : '') + PS.esc(dName) + ' sucht sich einen Begriff aus …';
+      $('tv-m-next').textContent = 'Zufälliger Begriff';
+    } else {
+      $('tv-m-overlay').className = 'm-overlay hidden';
+      board.redraw(game.strokes);
+    }
+    if (ph === 'm-draw') {
+      $('tv-m-next').textContent = 'Zug beenden';
+      renderCountdown();
+    }
+    if (ph === 'm-reveal') {
+      var r = game.reveal, txt;
+      if (r.winnerId) {
+        var w = players[r.winnerId];
+        txt = (w ? av(w) : '') + '<b>' + PS.esc(r.winnerName) + '</b> hat’s erraten!' +
+              '<div class="m-pts">+2 ' + PS.esc(r.winnerName) + ' · +1 ' + PS.esc(r.drawerName) + '</div>';
+      } else {
+        txt = r.timeUp ? 'Zeit abgelaufen – keiner hat’s erraten.' : 'Keiner hat’s erraten.';
+      }
+      $('tv-m-result').innerHTML = '<div class="answer-label">Gesucht war</div><div class="m-word">' + PS.esc(r.word) +
+        '</div><div class="m-res-text">' + txt + '</div>';
+      $('tv-m-next').textContent = game.turn >= game.total ? 'Zum Endstand' : 'Nächster Zug';
+    }
+    $('tv-m-end').className = (ph === 'm-reveal' && game.turn >= game.total) ? 'hidden' : '';
+    $('tv-m-score').innerHTML = scoreHtml();
+  }
+
   function scoreHtml() {
     var rk = ranking(), html = '';
     for (var i = 0; i < rk.length; i++) {
@@ -300,6 +511,8 @@ PS.startTV = function () {
   // ---------- Eingaben ----------
   function onMessage(topic, data) {
     if (!data || !data.id) { return; }
+    if (data.type === 'draw') { onDraw(data); return; }
+    if (data.type === 'drawsync') { onDrawSync(data); return; }
     if (data.type === 'join') {
       var name = String(data.name || 'Spieler').slice(0, 20);
       if (!players[data.id]) {
@@ -315,10 +528,11 @@ PS.startTV = function () {
           p.avatar = freeAvatar(data.avatar || p.avatar, data.id);
           players[data.id] = p;
           order[order.indexOf(oldId)] = data.id;
-          if (game && game.answers.hasOwnProperty(oldId)) {
+          if (game && game.answers && game.answers.hasOwnProperty(oldId)) {
             game.answers[data.id] = game.answers[oldId];
             delete game.answers[oldId];
           }
+          if (isMalen() && game.drawerId === oldId) { game.drawerId = data.id; }
         } else {
           players[data.id] = { id: data.id, name: name, score: 0, avatar: freeAvatar(data.avatar, data.id) };
           order.push(data.id);
@@ -335,23 +549,39 @@ PS.startTV = function () {
       broadcast();   // neues Handy möchte wissen, welche Avatare schon vergeben sind
     } else if (data.type === 'answer') {
       onAnswer(data.id, data.round, data.value);
+    } else if (data.type === 'choose') {
+      if (isMalen() && data.id === game.drawerId && data.turn === game.turn) { chooseWord(data.idx); }
+    } else if (data.type === 'guessed') {
+      if (isMalen() && data.id === game.drawerId && data.turn === game.turn) { endTurn(data.who || null, false); }
+    } else if (data.type === 'getstrokes') {
+      if (isMalen() && data.id === game.drawerId && data.turn === game.turn) {
+        send(T + '/p/' + data.id, { type: 'strokes', turn: game.turn, seq: game.seq, strokes: game.strokes });
+      }
     } else if (data.type === 'control' && data.id === hostId()) {
       if (data.action === 'next') { advance(); }
       if (data.action === 'lobby') { toLobby(); }
       if (data.action === 'end') { endGame(); }
-      if (data.action === 'rounds' && state.phase === 'lobby' && ROUND_OPTIONS.indexOf(data.n) >= 0) {
-        state.rounds = data.n; update();
+      if (data.action === 'mode') { setMode(data.n); }
+      if (data.action === 'rounds' && state.phase === 'lobby') {
+        var opts = PS.modeById(state.mode).rounds;
+        for (var o = 0; o < opts.length; o++) {
+          if (opts[o].n === data.n) { state.roundsBy[state.mode] = data.n; update(); }
+        }
       }
     } else if (data.type === 'leave' && players[data.id]) {
+      var wasDrawer = isMalen() && game.drawerId === data.id;
       delete players[data.id];
       order.splice(order.indexOf(data.id), 1);
       if (state.phase === 'question' && game && Object.keys(game.answers).length >= order.length && order.length) { reveal(false); }
+      else if (wasDrawer && state.phase === 'm-choose') { game.turn--; nextTurn(); }
+      else if (wasDrawer && state.phase === 'm-draw') { endTurn(null, false); }
       else { update(); }
     }
   }
 
-  // Fernbedienung: OK = weiter, Zurück = Menü
+  // Fernbedienung: OK = weiter, Zurück = Menü, ◀ ▶ = Spielmodus wählen
   document.addEventListener('keydown', function (e) {
+    if (state.phase === 'lobby' && (e.keyCode === 37 || e.keyCode === 39)) { stepMode(e.keyCode === 39 ? 1 : -1); return; }
     if (e.target && e.target.tagName === 'BUTTON') { return; } // Klick erledigt das schon
     if (e.keyCode === 13) { e.preventDefault(); advance(); }
     if (e.keyCode === 10009 || e.keyCode === 8) { if (state.phase !== 'lobby') { e.preventDefault(); toLobby(); } }

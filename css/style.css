@@ -118,3 +118,46 @@ button:focus { outline: 4px solid #ffd166; }
 .phone .seg button { flex: 1; margin: 4px; font-size: 18px; padding: 10px 4px; background: #22264a; border: 3px solid transparent; }
 .phone .seg button.sel { background: #2a3070; border-color: #ffd166; }
 .phone .seg small { color: #9aa0c3; font-size: 13px; }
+
+/* ================= Mal-und-Rate ================= */
+.hint.center { text-align: center; }
+.m-cols { display: flex; }
+.m-board-wrap { position: relative; flex: 0 0 62vw; height: 46.5vw; }
+.m-board { width: 62vw; height: 46.5vw; display: block; border-radius: 0.8vw; background: #fff; }
+.m-overlay { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 0.8vw; background: rgba(20, 22, 43, 0.88);
+             font-size: 2.2em; text-align: center; padding-top: 13vw; line-height: 1.4; }
+.m-side { flex: 1; padding-left: 2.5vw; padding-right: 2.5vw; min-width: 0; }
+.m-side .round { text-align: left; }
+.m-drawer { font-size: 1.5em; margin: 0.4em 0 0.6em; }
+.m-side .time { text-align: left; margin-top: 0; }
+.m-side .timer { margin: 0.3em 0 0; }
+.m-side .hint.center { text-align: left; }
+.m-side h2 { margin-top: 0.8em; }
+.m-word { font-size: 2.8em; font-weight: bold; color: #5fe08a; line-height: 1.1; word-wrap: break-word; }
+.m-result .answer-label { text-align: left; margin-top: 0; }
+.m-res-text { font-size: 1.3em; margin-top: 0.5em; }
+.m-pts { color: #5fe08a; font-weight: bold; margin-top: 0.2em; }
+.m-side .table .row { font-size: 1.15em; }
+.m-side .r-pts { flex: 0 0 3em; }
+.m-actions { margin-top: 1em; }
+.tv .m-actions button { display: block; width: 100%; margin: 0.5em 0 0; }
+
+/* Handy: Zeichnen */
+.m-pad { display: block; width: 100%; background: #fff; border-radius: 10px; touch-action: none;
+         -webkit-user-select: none; user-select: none; margin-top: 8px; }
+.m-tools { display: flex; margin: 6px -3px 0; }
+.phone button.m-color { flex: 1; width: auto; height: 34px; margin: 3px; padding: 0; border: 3px solid transparent; border-radius: 8px; }
+.phone button.m-color.sel { border-color: #ffd166; }
+.phone button.m-tool { flex: 1; width: auto; font-size: 15px; padding: 8px 2px; margin: 3px; background: #22264a;
+                       border: 3px solid transparent; min-height: 42px; }
+.phone button.m-tool.sel { border-color: #ffd166; background: #2a3070; }
+.m-dot { display: inline-block; background: #fff; border-radius: 50%; vertical-align: middle; }
+.m-dot.thin { width: 6px; height: 6px; }
+.m-dot.thick { width: 16px; height: 16px; }
+.m-label { margin-top: 14px; font-size: 16px; }
+.m-guessers { display: flex; flex-wrap: wrap; margin: 4px -3px 0; }
+.phone button.m-guesser { width: calc(50% - 6px); margin: 3px; font-size: 17px; padding: 8px; background: #22264a;
+                          text-align: left; border: 3px solid transparent; overflow: hidden; white-space: nowrap; }
+.phone button.m-guesser.sel { border-color: #ffd166; background: #2a3070; }
+.phone button.m-confirm { background: #2bb673; }
+.phone button.m-opt { font-size: 26px; padding: 20px; background: #2a3070; }

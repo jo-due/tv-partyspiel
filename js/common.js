@@ -122,6 +122,48 @@ PS.connect = function (opts) {
   return handle;
 };
 
+/* ---------- Zeichenfläche (Mal-und-Rate) ----------
+   Ein Strich: { k: Nummer, c: Farbindex (-1 = Radierer), w: Stärke-Index, p: [x, y, x, y, ...] }
+   Koordinaten 0..1000, unabhängig von der Bildschirmgröße. */
+PS.MAL_COLORS = ['#111111', '#e53935', '#1e66f5', '#2e9e44', '#fbc02d', '#fb8c00', '#8d5524', '#8e44ad'];
+PS.MAL_BG = '#ffffff';
+PS.MAL_WIDTHS = [0.008, 0.022, 0.06];   // dünn, dick, Radierer (Anteil der Breite)
+
+PS.board = function (canvas) {
+  var ctx = canvas.getContext('2d');
+  function style(s) {
+    var col = s.c < 0 ? PS.MAL_BG : (PS.MAL_COLORS[s.c] || '#111111');
+    ctx.strokeStyle = col; ctx.fillStyle = col;
+    ctx.lineWidth = Math.max(1, (PS.MAL_WIDTHS[s.w] || PS.MAL_WIDTHS[0]) * canvas.width);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  }
+  function X(v) { return v / 1000 * canvas.width; }
+  function Y(v) { return v / 1000 * canvas.height; }
+  var b = {
+    clear: function () { ctx.fillStyle = PS.MAL_BG; ctx.fillRect(0, 0, canvas.width, canvas.height); },
+    // Zeichnet einen Strich ab Punkt Nr. "from" (0 = ganzer Strich)
+    stroke: function (s, from) {
+      var p = s.p, n = p.length / 2;
+      if (n < 1) { return; }
+      style(s);
+      if (n === 1) {
+        ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill();
+        return;
+      }
+      var i0 = Math.max(0, (from || 0) - 1);
+      ctx.beginPath();
+      ctx.moveTo(X(p[2 * i0]), Y(p[2 * i0 + 1]));
+      for (var i = i0 + 1; i < n; i++) { ctx.lineTo(X(p[2 * i]), Y(p[2 * i + 1])); }
+      ctx.stroke();
+    },
+    redraw: function (strokes) {
+      b.clear();
+      for (var i = 0; i < strokes.length; i++) { b.stroke(strokes[i], 0); }
+    }
+  };
+  return b;
+};
+
 /* ---------- Spieler-Avatare (Grafiken: Twemoji, CC-BY 4.0) ---------- */
 PS.AVATARS = [
   { c: '1f346', n: 'Aubergine' }, { c: '1f437', n: 'Schweinchen' }, { c: '1f42e', n: 'Kuh' },

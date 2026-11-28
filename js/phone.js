@@ -1,4 +1,4 @@
-/* Handy-Seite: Beitreten, Antworten, Spielleitung für den ersten Spieler. */
+/* Handy-Seite: Beitreten, Antworten, Malen, Spielleitung für den ersten Spieler. */
 
 PS.startPhone = function (room) {
   var $ = PS.$;
@@ -19,18 +19,28 @@ PS.startPhone = function (room) {
   var countdown = null;
   var seenTv = false;
 
+  // Mal-und-Rate
+  var secret = null;         // { turn, options } oder { turn, word } – nur für den Zeichner
+  var mal = { turn: -1, strokes: [], seq: 0, k: 0, pending: [], drawing: null, pick: null };
+  var pen = { c: 0, w: 0, eraser: false };
+  var pad = $('p-md-canvas');
+  var padBoard = PS.board(pad);
+  var padW = 0;
+
   $('p-name').value = myName;
 
   function show(id) {
-    var s = ['p-join', 'p-wait', 'p-question', 'p-reveal', 'p-final'];
+    var s = ['p-join', 'p-wait', 'p-question', 'p-reveal', 'p-final', 'p-mchoose', 'p-mdraw', 'p-mguess', 'p-mreveal'];
     for (var i = 0; i < s.length; i++) { $(s[i]).className = (s[i] === id) ? 'screen' : 'screen hidden'; }
   }
   function isHost() { return st && st.hostId === myId; }
-  function me() {
+  function amDrawer() { return st && st.drawerId === myId; }
+  function playerById(id) {
     if (!st) { return null; }
-    for (var i = 0; i < st.players.length; i++) { if (st.players[i].id === myId) { return st.players[i]; } }
+    for (var i = 0; i < st.players.length; i++) { if (st.players[i].id === id) { return st.players[i]; } }
     return null;
   }
+  function me() { return playerById(myId); }
   function setStatus(txt, cls) { $('p-status').textContent = txt; $('p-status').className = 'status ' + (cls || ''); }
 
   function join() {
@@ -54,6 +64,7 @@ PS.startPhone = function (room) {
     else { send(T + '/tv', { type: 'hello', id: myId }); }
   }
   function control(action, n) { if (send) { send(T + '/tv', { type: 'control', id: myId, action: action, n: n }); } }
+  function tv(obj) { if (send) { obj.id = myId; send(T + '/tv', obj); } }
 
   // ---------- Figurenauswahl ----------
   function takenByOthers() {
@@ -87,6 +98,13 @@ PS.startPhone = function (room) {
     }
   }
 
+  function startCountdown(elId) {
+    var end = Date.now() + (st.endsIn || 0);
+    var upd = function () { $(elId).textContent = Math.max(0, Math.ceil((end - Date.now()) / 1000)) + ' s'; };
+    upd();
+    countdown = setInterval(upd, 250);
+  }
+
   function render() {
     if (!joined) { show('p-join'); renderPicker(); return; }
     if (!st) { show('p-wait'); return; }
@@ -97,23 +115,7 @@ PS.startPhone = function (room) {
     clearInterval(countdown);
     var ph = st.phase;
 
-    if (ph === 'lobby') {
-      show('p-wait');
-      var names = [];
-      for (var i = 0; i < st.players.length; i++) { names.push(st.players[i].name); }
-      $('p-wait-text').innerHTML = 'Du bist dabei, <b>' + PS.esc(myName) + '</b>!<br><span class="muted">Mitspieler: ' +
-        PS.esc(names.join(', ')) + '</span>';
-      $('p-host').className = isHost() ? '' : 'hidden';
-      $('p-me').innerHTML = mine ? PS.avatarHtml(mine.avatar, mine.name) : '';
-      var segs = document.querySelectorAll('[data-rounds]');
-      for (var r = 0; r < segs.length; r++) {
-        segs[r].className = (parseInt(segs[r].getAttribute('data-rounds'), 10) === st.rounds) ? 'sel' : '';
-        segs[r].onclick = function () { control('rounds', parseInt(this.getAttribute('data-rounds'), 10)); };
-      }
-      $('p-start').textContent = 'Schätz-Duell starten';
-      $('p-start').onclick = function () { control('next'); };
-      $('p-guest').className = isHost() ? 'muted hidden' : 'muted';
-    }
+    if (ph === 'lobby') { renderLobby(mine); }
 
     if (ph === 'question') {
       show('p-question');
@@ -131,31 +133,31 @@ PS.startPhone = function (room) {
         $('p-q-err').textContent = '';
       }
       $('p-q-end').className = isHost() ? 'secondary' : 'hidden';
-      var end = Date.now() + (st.endsIn || 0);
-      var upd = function () { $('p-q-time').textContent = Math.max(0, Math.ceil((end - Date.now()) / 1000)) + ' s'; };
-      upd();
-      countdown = setInterval(upd, 250);
+      startCountdown('p-q-time');
     }
 
     if (ph === 'reveal') {
       show('p-reveal');
       var r = st.reveal;
       $('p-r-answer').textContent = PS.fmt(r.answer) + (r.unit ? ' ' + r.unit : '');
-      var mine = null;
-      for (var k = 0; k < r.results.length; k++) { if (r.results[k].id === myId) { mine = r.results[k]; } }
-      if (mine) {
-        $('p-r-mine').innerHTML = 'Deine Schätzung: <b>' + PS.fmt(mine.value) + '</b><br>' +
-          (mine.points ? '<span class="good">+' + mine.points + ' Punkte' + (mine.exact ? ' – Volltreffer!' : '') + '</span>'
-                       : '<span class="muted">Diesmal keine Punkte</span>');
+      var res = null;
+      for (var k = 0; k < r.results.length; k++) { if (r.results[k].id === myId) { res = r.results[k]; } }
+      if (res) {
+        $('p-r-mine').innerHTML = 'Deine Schätzung: <b>' + PS.fmt(res.value) + '</b><br>' +
+          (res.points ? '<span class="good">+' + res.points + ' Punkte' + (res.exact ? ' – Volltreffer!' : '') + '</span>'
+                      : '<span class="muted">Diesmal keine Punkte</span>');
       } else {
         $('p-r-mine').innerHTML = '<span class="muted">Keine Antwort abgegeben</span>';
       }
-      var m = me();
-      $('p-r-total').textContent = m ? 'Gesamt: ' + m.score + ' Punkte' : '';
+      $('p-r-total').textContent = mine ? 'Gesamt: ' + mine.score + ' Punkte' : '';
       $('p-r-host').className = isHost() ? '' : 'hidden';
       $('p-r-next').textContent = st.round >= st.total ? 'Zum Endstand' : 'Nächste Frage';
       $('p-r-end').className = (isHost() && st.round < st.total) ? 'secondary' : 'hidden';
     }
+
+    if (ph === 'm-choose') { renderChoose(); }
+    if (ph === 'm-draw') { if (amDrawer()) { renderDraw(); } else { renderGuess(); } }
+    if (ph === 'm-reveal') { renderMReveal(mine); }
 
     if (ph === 'final') {
       show('p-final');
@@ -171,6 +173,277 @@ PS.startPhone = function (room) {
     }
   }
 
+  function renderLobby(mine) {
+    show('p-wait');
+    var names = [];
+    for (var i = 0; i < st.players.length; i++) { names.push(st.players[i].name); }
+    var mode = PS.modeById(st.mode);
+    $('p-wait-text').innerHTML = 'Du bist dabei, <b>' + PS.esc(myName) + '</b>!<br><span class="muted">Mitspieler: ' +
+      PS.esc(names.join(', ')) + '</span>' + (isHost() ? '' : '<br><span class="muted">Spiel: ' + PS.esc(mode.name) + '</span>');
+    $('p-host').className = isHost() ? '' : 'hidden';
+    $('p-me').innerHTML = mine ? PS.avatarHtml(mine.avatar, mine.name) : '';
+    $('p-guest').className = isHost() ? 'muted hidden' : 'muted';
+    if (!isHost()) { return; }
+
+    var rm = PS.readyModes(), h = '';
+    for (var m = 0; m < rm.length; m++) {
+      h += '<button data-mode="' + rm[m].id + '"' + (rm[m].id === st.mode ? ' class="sel"' : '') + '>' + PS.esc(rm[m].name) + '</button>';
+    }
+    $('p-modes').innerHTML = h;
+    var mb = $('p-modes').querySelectorAll('button');
+    for (var a = 0; a < mb.length; a++) { mb[a].onclick = function () { control('mode', this.getAttribute('data-mode')); }; }
+
+    h = '';
+    for (var r = 0; r < mode.rounds.length; r++) {
+      var o = mode.rounds[r];
+      h += '<button data-n="' + o.n + '"' + (o.n === st.rounds ? ' class="sel"' : '') + '>' + o.l + '<br><small>' + o.s + '</small></button>';
+    }
+    $('p-rounds').innerHTML = h;
+    var rb = $('p-rounds').querySelectorAll('button');
+    for (var b = 0; b < rb.length; b++) { rb[b].onclick = function () { control('rounds', parseInt(this.getAttribute('data-n'), 10)); }; }
+
+    $('p-start').textContent = mode.name + ' starten';
+    $('p-start').onclick = function () { control('next'); };
+    $('p-start-hint').textContent = (st.mode === 'malen' && st.players.length < 2) ? 'Mal-und-Rate braucht mindestens 2 Spieler.' : '';
+  }
+
+  // ---------- Mal-und-Rate ----------
+  function turnLabel() { return 'Zug ' + st.round + ' von ' + st.total; }
+  function drawerName() { var d = playerById(st.drawerId); return d ? d.name : ''; }
+
+  function renderChoose() {
+    show('p-mchoose');
+    $('p-mc-round').textContent = turnLabel();
+    $('p-mc-end').className = isHost() ? 'secondary' : 'hidden';
+    if (amDrawer()) {
+      $('p-mc-me').className = '';
+      $('p-mc-other').className = 'hidden';
+      if (!secret || secret.turn !== st.round || !secret.options) {
+        $('p-mc-opts').innerHTML = '<p class="muted">Begriffe werden geladen …</p>';
+        return;
+      }
+      var h = '';
+      for (var i = 0; i < secret.options.length; i++) {
+        h += '<button class="m-opt" data-i="' + i + '">' + PS.esc(secret.options[i]) + '</button>';
+      }
+      $('p-mc-opts').innerHTML = h;
+      var bs = $('p-mc-opts').querySelectorAll('button');
+      for (var j = 0; j < bs.length; j++) {
+        bs[j].onclick = function () {
+          tv({ type: 'choose', turn: st.round, idx: parseInt(this.getAttribute('data-i'), 10) });
+          $('p-mc-opts').innerHTML = '<p class="muted">Los geht’s …</p>';
+        };
+      }
+    } else {
+      $('p-mc-me').className = 'hidden';
+      $('p-mc-other').className = '';
+      var d = playerById(st.drawerId);
+      $('p-mc-drawer').innerHTML = d ? PS.avatarHtml(d.avatar, d.name) : '';
+      $('p-mc-text').innerHTML = '<b>' + PS.esc(drawerName()) + '</b> sucht sich einen Begriff aus …<br><span class="muted">Gleich auf den TV schauen und laut raten!</span>';
+    }
+  }
+
+  function renderDraw() {
+    show('p-mdraw');
+    if (mal.turn !== st.round) {
+      // Neuer Zug: leere Fläche, beim TV nachfragen, falls dort schon etwas ist (z. B. nach Neuladen)
+      mal = { turn: st.round, strokes: [], seq: 0, k: 0, pending: [], drawing: null, pick: null };
+      padBoard.redraw(mal.strokes);
+      tv({ type: 'getstrokes', turn: st.round });
+    }
+    $('p-md-word').textContent = (secret && secret.turn === st.round && secret.word) ? secret.word : '…';
+    sizePad();
+    renderTools();
+    renderGuessers();
+    $('p-md-end').className = isHost() ? 'secondary' : 'hidden';
+    startCountdown('p-md-time');
+  }
+
+  function renderGuess() {
+    show('p-mguess');
+    $('p-mg-round').textContent = turnLabel();
+    var d = playerById(st.drawerId);
+    $('p-mg-drawer').innerHTML = d ? PS.avatarHtml(d.avatar, d.name) : '';
+    $('p-mg-text').innerHTML = '<b>' + PS.esc(drawerName()) + '</b> malt.<br>Schau auf den TV und ruf laut, was es ist!';
+    $('p-mg-end').className = isHost() ? 'secondary' : 'hidden';
+    startCountdown('p-mg-time');
+  }
+
+  function renderMReveal(mine) {
+    show('p-mreveal');
+    var r = st.reveal, t;
+    $('p-mr-word').textContent = r.word;
+    if (r.winnerId === myId) { t = '<span class="good">Du hast’s erraten! +2 Punkte</span>'; }
+    else if (r.winnerId && r.drawerId === myId) { t = '<b>' + PS.esc(r.winnerName) + '</b> hat’s erraten.<br><span class="good">+1 Punkt für dich</span>'; }
+    else if (r.winnerId) { t = '<b>' + PS.esc(r.winnerName) + '</b> hat’s erraten (+2),<br>' + PS.esc(r.drawerName) + ' hat gemalt (+1).'; }
+    else { t = '<span class="muted">' + (r.timeUp ? 'Zeit abgelaufen – keiner hat’s erraten.' : 'Keiner hat’s erraten.') + '</span>'; }
+    $('p-mr-text').innerHTML = t;
+    $('p-mr-total').textContent = mine ? 'Gesamt: ' + mine.score + ' Punkte' : '';
+    $('p-mr-host').className = isHost() ? '' : 'hidden';
+    $('p-mr-next').textContent = st.round >= st.total ? 'Zum Endstand' : 'Nächster Zug';
+    $('p-mr-end').className = (isHost() && st.round < st.total) ? 'secondary' : 'hidden';
+  }
+
+  // Zeichenfläche passend zur Handybreite (Seitenverhältnis 4:3 wie am TV)
+  function sizePad() {
+    var w = pad.clientWidth;
+    if (!w || w === padW) { return; }
+    padW = w;
+    var h = Math.round(w * 0.75);
+    var dpr = window.devicePixelRatio || 1;
+    pad.style.height = h + 'px';
+    pad.width = Math.round(w * dpr);
+    pad.height = Math.round(h * dpr);
+    padBoard.redraw(mal.strokes);
+  }
+  window.addEventListener('resize', function () { padW = 0; if (st && st.phase === 'm-draw' && amDrawer()) { sizePad(); } });
+
+  function renderTools() {
+    var h = '';
+    for (var i = 0; i < PS.MAL_COLORS.length; i++) {
+      h += '<button class="m-color' + (!pen.eraser && pen.c === i ? ' sel' : '') + '" data-c="' + i +
+           '" style="background:' + PS.MAL_COLORS[i] + '"></button>';
+    }
+    $('p-md-colors').innerHTML = h;
+    var cs = $('p-md-colors').querySelectorAll('button');
+    for (var j = 0; j < cs.length; j++) {
+      cs[j].onclick = function () { pen.c = parseInt(this.getAttribute('data-c'), 10); pen.eraser = false; renderTools(); };
+    }
+    var ts = document.querySelectorAll('[data-tool]');
+    for (var k = 0; k < ts.length; k++) {
+      var tool = ts[k].getAttribute('data-tool');
+      var sel = (tool === 'eraser' && pen.eraser) || (tool === 'w0' && !pen.eraser && pen.w === 0) || (tool === 'w1' && !pen.eraser && pen.w === 1);
+      ts[k].className = 'm-tool' + (sel ? ' sel' : '');
+    }
+  }
+  var toolBtns = document.querySelectorAll('[data-tool]');
+  for (var tb = 0; tb < toolBtns.length; tb++) {
+    toolBtns[tb].onclick = function () {
+      var tool = this.getAttribute('data-tool');
+      if (tool === 'w0') { pen.w = 0; pen.eraser = false; }
+      if (tool === 'w1') { pen.w = 1; pen.eraser = false; }
+      if (tool === 'eraser') { pen.eraser = true; }
+      if (tool === 'undo' && mal.strokes.length) {
+        var s = mal.strokes.pop();
+        mal.pending.push(['u', s.k]);
+        padBoard.redraw(mal.strokes);
+        flush();
+      }
+      if (tool === 'clear' && mal.strokes.length) {
+        mal.strokes = [];
+        mal.pending.push(['c']);
+        padBoard.redraw(mal.strokes);
+        flush();
+      }
+      renderTools();
+    };
+  }
+
+  function renderGuessers() {
+    var h = '';
+    for (var i = 0; i < st.players.length; i++) {
+      var p = st.players[i];
+      if (p.id === myId) { continue; }
+      h += '<button class="m-guesser' + (mal.pick === p.id ? ' sel' : '') + '" data-id="' + p.id + '">' +
+           PS.avatarHtml(p.avatar, p.name) + '<span>' + PS.esc(p.name) + '</span></button>';
+    }
+    $('p-md-guessers').innerHTML = h;
+    var bs = $('p-md-guessers').querySelectorAll('button');
+    for (var j = 0; j < bs.length; j++) {
+      bs[j].onclick = function () {
+        var id = this.getAttribute('data-id');
+        mal.pick = (mal.pick === id) ? null : id;
+        renderGuessers();
+      };
+    }
+    var pk = mal.pick ? playerById(mal.pick) : null;
+    if (!pk) { mal.pick = null; }
+    $('p-md-confirm').className = pk ? 'm-confirm' : 'hidden';
+    $('p-md-confirm').textContent = pk ? '✔ ' + pk.name + ' hat’s erraten' : '';
+  }
+  $('p-md-confirm').onclick = function () {
+    if (!mal.pick) { return; }
+    flush();
+    tv({ type: 'guessed', turn: st.round, who: mal.pick });
+    mal.pick = null;
+  };
+  $('p-md-none').onclick = function () {
+    if (window.confirm('Zug beenden? Dann gibt es keine Punkte.')) { flush(); tv({ type: 'guessed', turn: st.round, who: null }); }
+  };
+
+  // ---------- Malen mit dem Finger ----------
+  function pt(e) {
+    var t = (e.touches && e.touches.length) ? e.touches[0] : ((e.changedTouches && e.changedTouches.length) ? e.changedTouches[0] : e);
+    var r = pad.getBoundingClientRect();
+    var x = Math.round((t.clientX - r.left) / r.width * 1000);
+    var y = Math.round((t.clientY - r.top) / r.height * 1000);
+    return [Math.max(0, Math.min(1000, x)), Math.max(0, Math.min(1000, y))];
+  }
+  function canDraw() { return st && st.phase === 'm-draw' && amDrawer() && mal.turn === st.round; }
+  function down(e) {
+    if (!canDraw()) { return; }
+    e.preventDefault();
+    var p = pt(e);
+    var s = { k: ++mal.k, c: pen.eraser ? -1 : pen.c, w: pen.eraser ? 2 : pen.w, p: [p[0], p[1]] };
+    mal.strokes.push(s);
+    mal.drawing = s;
+    padBoard.stroke(s, 0);
+    mal.pending.push(['s', s.k, s.c, s.w, p[0], p[1]]);
+  }
+  function move(e) {
+    if (!mal.drawing) { return; }
+    e.preventDefault();
+    var s = mal.drawing, p = pt(e), n = s.p.length;
+    var dx = p[0] - s.p[n - 2], dy = p[1] - s.p[n - 1];
+    if (dx * dx + dy * dy < 16) { return; }   // winzige Bewegungen weglassen
+    s.p.push(p[0], p[1]);
+    padBoard.stroke(s, s.p.length / 2 - 1);
+    var last = mal.pending[mal.pending.length - 1];
+    if (last && last[0] === 'p' && last[1] === s.k) { last.push(p[0], p[1]); }
+    else { mal.pending.push(['p', s.k, p[0], p[1]]); }
+  }
+  function up(e) {
+    if (!mal.drawing) { return; }
+    if (e) { e.preventDefault(); }
+    mal.drawing = null;
+    flush();
+  }
+  pad.addEventListener('touchstart', down, { passive: false });
+  pad.addEventListener('touchmove', move, { passive: false });
+  pad.addEventListener('touchend', up, { passive: false });
+  pad.addEventListener('touchcancel', up, { passive: false });
+  pad.addEventListener('mousedown', down);
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', function () { up(); });
+
+  // Striche gebündelt an den TV schicken (ca. 12-mal pro Sekunde)
+  function flush() {
+    if (!mal.pending.length || !send || !canDraw()) { return; }
+    mal.seq++;
+    send(T + '/tv', { type: 'draw', id: myId, turn: mal.turn, seq: mal.seq, ops: mal.pending });
+    mal.pending = [];
+  }
+  setInterval(flush, 80);
+
+  function onPrivate(data) {
+    if (data.type === 'secret') {
+      secret = data;
+      if (st && (st.phase === 'm-choose' || st.phase === 'm-draw') && amDrawer()) {
+        if (st.phase === 'm-choose') { renderChoose(); } else { $('p-md-word').textContent = data.word || '…'; }
+      }
+    } else if (data.type === 'needsync' && data.turn === mal.turn) {
+      flush();
+      tv({ type: 'drawsync', turn: mal.turn, seq: mal.seq, strokes: mal.strokes });
+    } else if (data.type === 'strokes' && data.turn === mal.turn && !mal.strokes.length && mal.seq === 0 && data.strokes.length) {
+      // Nach Neuladen: bisherige Zeichnung vom TV übernehmen
+      mal.strokes = data.strokes;
+      mal.seq = data.seq;
+      for (var i = 0; i < mal.strokes.length; i++) { mal.k = Math.max(mal.k, mal.strokes[i].k); }
+      padBoard.redraw(mal.strokes);
+    }
+  }
+
+  // ---------- Schätz-Duell ----------
   function submitAnswer() {
     var v = PS.parseNumber($('p-q-input').value);
     if (isNaN(v)) { $('p-q-err').textContent = 'Bitte eine Zahl eingeben.'; return; }
@@ -186,10 +459,11 @@ PS.startPhone = function (room) {
   $('p-q-btn').onclick = submitAnswer;
   $('p-q-input').onkeydown = function (e) { if (e.keyCode === 13) { submitAnswer(); } };
   $('p-r-next').onclick = function () { control('next'); };
+  $('p-mr-next').onclick = function () { control('next'); };
   $('p-f-lobby').onclick = function () { control('next'); };
 
-  $('p-q-end').onclick = endGame;
-  $('p-r-end').onclick = endGame;
+  var endBtns = ['p-q-end', 'p-r-end', 'p-mc-end', 'p-md-end', 'p-mg-end', 'p-mr-end'];
+  for (var eb = 0; eb < endBtns.length; eb++) { $(endBtns[eb]).onclick = endGame; }
   function endGame() {
     if (window.confirm('Spiel jetzt beenden und Endstand zeigen?')) { control('end'); }
   }
@@ -197,13 +471,17 @@ PS.startPhone = function (room) {
   render();
 
   var conn = PS.connect({
-    subscribe: [T + '/all'],
+    subscribe: [T + '/all', T + '/p/' + myId],
     onReady: function (s) { send = s; setStatus('verbunden', 'good'); sendJoin(); },
     onFail: function (txt) { setStatus(txt, 'bad'); },
     onMessage: function (topic, data) {
+      if (topic !== T + '/all') { onPrivate(data); return; }
       if (data.type !== 'state') { return; }
       seenTv = true;
       st = data;
+      // Neuer Zug oder neues Spiel: alte Zeichnung und alte Begriffe vergessen
+      if (st.phase !== 'm-choose' && st.phase !== 'm-draw') { secret = null; }
+      if (st.phase === 'm-choose') { mal.turn = -1; }
       render();
     }
   });

@@ -13,7 +13,7 @@
           <button data-act="full">Vollbild</button>
         </div>
         <div id="tv-settings" class="settings"></div>
-        <div class="hint">Start mit OK auf der Fernbedienung oder am Handy des ersten Spielers (★).</div>
+        <div class="hint">Spiel wählen mit ◀ ▶ auf der Fernbedienung oder am Handy des ersten Spielers (★), Start mit OK.</div>
         <div id="tv-conn" class="hint warn"></div>
       </div>
       <div class="tv-right">
@@ -44,6 +44,28 @@
       <div class="tv-right"><h2>Punktestand</h2><div id="tv-r-score" class="table"></div></div>
     </div>
     <div class="tv-actions center"><button id="tv-r-next" data-act="next" class="big">Nächste Frage</button><button id="tv-r-end" data-act="end">Spiel beenden</button></div>
+  </div>
+
+  <div id="tv-malen" class="screen hidden">
+    <div class="m-cols">
+      <div class="m-board-wrap">
+        <canvas id="tv-m-canvas" class="m-board" width="1200" height="900"></canvas>
+        <div id="tv-m-overlay" class="m-overlay hidden"></div>
+      </div>
+      <div class="m-side">
+        <div id="tv-m-round" class="round"></div>
+        <div id="tv-m-drawer" class="m-drawer"></div>
+        <div id="tv-m-live" class="hidden">
+          <div id="tv-m-time" class="time"></div>
+          <div class="timer"><div id="tv-m-bar" class="bar"></div></div>
+          <div class="hint center">Ruft laut, was es ist!</div>
+        </div>
+        <div id="tv-m-result" class="hidden"></div>
+        <h2>Punktestand</h2>
+        <div id="tv-m-score" class="table"></div>
+        <div class="m-actions"><button id="tv-m-next" data-act="next" class="big"></button><button id="tv-m-end" data-act="end">Spiel beenden</button></div>
+      </div>
+    </div>
   </div>
 
   <div id="tv-final" class="screen hidden">
@@ -83,13 +105,12 @@
     <div id="p-me" class="p-me"></div>
     <p id="p-wait-text" class="big-text">Verbinde mit dem TV …</p>
     <div id="p-host" class="hidden">
-      <p class="muted">Du bist Spielleiter. Wie lang soll die Runde sein?</p>
-      <div class="seg">
-        <button data-rounds="5">Kurz<br><small>5 Fragen</small></button>
-        <button data-rounds="7">Normal<br><small>7 Fragen</small></button>
-        <button data-rounds="10">Lang<br><small>10 Fragen</small></button>
-      </div>
+      <p class="muted">Du bist Spielleiter. Welches Spiel?</p>
+      <div id="p-modes" class="seg"></div>
+      <p class="muted">Wie lang soll die Runde sein?</p>
+      <div id="p-rounds" class="seg"></div>
       <button id="p-start">Spiel starten</button>
+      <div id="p-start-hint" class="warn"></div>
     </div>
     <p id="p-guest" class="muted hidden">Warte, bis der Spielleiter startet …</p>
   </div>
@@ -114,6 +135,54 @@
     <p id="p-r-total" class="muted"></p>
     <div id="p-r-host" class="hidden"><button id="p-r-next">Nächste Frage</button></div>
     <button id="p-r-end" class="hidden">Spiel beenden</button>
+  </div>
+
+  <!-- Mal-und-Rate -->
+  <div id="p-mchoose" class="screen hidden">
+    <div class="muted" id="p-mc-round"></div>
+    <div id="p-mc-me" class="hidden">
+      <p class="big-text">Du malst! Such dir einen Begriff aus:</p>
+      <div id="p-mc-opts"></div>
+    </div>
+    <div id="p-mc-other" class="hidden">
+      <div id="p-mc-drawer" class="p-me"></div>
+      <p id="p-mc-text" class="big-text"></p>
+    </div>
+    <button id="p-mc-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <div id="p-mdraw" class="screen hidden">
+    <div class="p-row"><span>Du malst: <b id="p-md-word"></b></span><span id="p-md-time" class="time-s"></span></div>
+    <canvas id="p-md-canvas" class="m-pad"></canvas>
+    <div id="p-md-colors" class="m-tools"></div>
+    <div class="m-tools">
+      <button class="m-tool" data-tool="w0" title="dünn"><span class="m-dot thin"></span></button>
+      <button class="m-tool" data-tool="w1" title="dick"><span class="m-dot thick"></span></button>
+      <button class="m-tool" data-tool="eraser">Radierer</button>
+      <button class="m-tool" data-tool="undo">↶</button>
+      <button class="m-tool" data-tool="clear">Löschen</button>
+    </div>
+    <div class="muted m-label">Wer hat’s erraten? Antippen:</div>
+    <div id="p-md-guessers" class="m-guessers"></div>
+    <button id="p-md-confirm" class="hidden"></button>
+    <button id="p-md-none" class="secondary">Keiner hat’s erraten</button>
+    <button id="p-md-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <div id="p-mguess" class="screen hidden">
+    <div class="p-row"><span id="p-mg-round" class="muted"></span><span id="p-mg-time" class="time-s"></span></div>
+    <div id="p-mg-drawer" class="p-me"></div>
+    <p id="p-mg-text" class="big-text"></p>
+    <button id="p-mg-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <div id="p-mreveal" class="screen hidden">
+    <div class="muted">Gesucht war</div>
+    <div id="p-mr-word" class="p-answer"></div>
+    <p id="p-mr-text" class="big-text"></p>
+    <p id="p-mr-total" class="muted"></p>
+    <div id="p-mr-host" class="hidden"><button id="p-mr-next">Nächster Zug</button></div>
+    <button id="p-mr-end" class="secondary hidden">Spiel beenden</button>
   </div>
 
   <div id="p-final" class="screen hidden">
