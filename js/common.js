@@ -31,8 +31,8 @@ PS.esc = function (s) {
 };
 
 PS.fmt = function (n) {
-  try { return Number(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }); }
-  catch (e) { return String(n); }
+  // Ohne Tausender-Trennzeichen, mit Dezimalkomma: 384400, 42,195
+  return String(Math.round(Number(n) * 1000) / 1000).replace('.', ',');
 };
 
 /* Deutsche Zahleneingabe: "1.234,5", "1234,5", "3.5", "12 000" */

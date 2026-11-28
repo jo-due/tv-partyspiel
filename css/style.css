@@ -82,3 +82,11 @@ button:focus { outline: 4px solid #ffd166; }
 
 /* Zweitrangige Knöpfe am Handy (z. B. Spiel beenden) */
 .phone button.secondary { background: transparent; border: 2px solid #3a3f6e; color: #c9cbe0; font-size: 18px; padding: 12px; margin-top: 28px; }
+
+/* Spannung vor der Auflösung */
+.suspense .tv-cols, .suspense .tv-actions { visibility: hidden; }
+.suspense .answer { color: #ffd166; }
+
+/* Dezenter Ton-Knopf am TV */
+.tv button.mute { position: fixed; right: 1.5vw; bottom: 1.5vw; font-size: 0.9em; padding: 0.4em 0.9em;
+                  margin: 0; background: transparent; border: 2px solid #3a3f6e; color: #9aa0c3; opacity: 0.7; }

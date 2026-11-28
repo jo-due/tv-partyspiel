@@ -75,7 +75,7 @@ PS.startTV = function () {
   }
 
   function nextQuestion() {
-    if (game.idx >= game.questions.length) { state.phase = 'final'; stopTick(); update(); return; }
+    if (game.idx >= game.questions.length) { goFinal(); return; }
     game.answers = {};
     game.reveal = null;
     game.endAt = Date.now() + SECONDS * 1000;
@@ -87,12 +87,16 @@ PS.startTV = function () {
   function onAnswer(id, round, value) {
     if (state.phase !== 'question' || !game || round !== game.idx + 1) { return; }
     if (!players[id] || typeof value !== 'number' || isNaN(value)) { return; }
+    if (!game.answers.hasOwnProperty(id)) { PS.sound.answer(); }
     game.answers[id] = value;
-    if (Object.keys(game.answers).length >= order.length) { reveal(); }
+    if (Object.keys(game.answers).length >= order.length) { reveal(false); }
     else { update(); }
   }
 
-  function reveal() {
+  // Auflösung mit Spannung: erst Trommelwirbel (bei Zeitende vorher Gong), dann Ergebnis
+  var suspense = false, suspenseTimer = null;
+  function reveal(timeUp) {
+    if (state.phase !== 'question') { return; }
     stopTick();
     var q = game.questions[game.idx];
     var res = [];
@@ -113,12 +117,32 @@ PS.startTV = function () {
     }
     game.reveal = { answer: q.a, unit: q.unit, question: q.q, results: res };
     state.phase = 'reveal';
+    suspense = true;
+    render();
+    var hasExact = false;
+    for (var k = 0; k < res.length; k++) { if (res[k].exact) { hasExact = true; } }
+    var delay = 0;
+    if (timeUp) { PS.sound.gong(); delay = 0.9; }
+    setTimeout(function () { PS.sound.drumroll(1.2); }, delay * 1000);
+    suspenseTimer = setTimeout(function () {
+      suspense = false;
+      update();
+      if (hasExact) { PS.sound.fanfare(); }
+    }, (delay + 1.45) * 1000);
+  }
+
+  function goFinal() {
+    stopTick();
+    clearTimeout(suspenseTimer); suspense = false;
+    state.phase = 'final';
     update();
+    PS.sound.winner();
   }
 
   function advance() {
+    if (suspense) { return; }
     if (state.phase === 'lobby') { startGame(); }
-    else if (state.phase === 'question') { reveal(); }
+    else if (state.phase === 'question') { reveal(false); }
     else if (state.phase === 'reveal') { game.idx++; nextQuestion(); }
     else if (state.phase === 'final') { game = null; state.phase = 'lobby'; update(); }
   }
@@ -126,19 +150,22 @@ PS.startTV = function () {
   // Jederzeit zum Endstand springen (zählt nur die bisher vergebenen Punkte)
   function endGame() {
     if (state.phase !== 'question' && state.phase !== 'reveal') { return; }
-    stopTick();
-    state.phase = 'final';
-    update();
+    goFinal();
   }
 
-  function toLobby() { stopTick(); game = null; state.phase = 'lobby'; update(); }
+  function toLobby() { stopTick(); clearTimeout(suspenseTimer); suspense = false; game = null; state.phase = 'lobby'; update(); }
 
   function startTick() {
     stopTick();
+    var lastSec = null;
     tick = setInterval(function () {
       if (state.phase !== 'question') { return; }
-      if (Date.now() >= game.endAt) { reveal(); } else { renderCountdown(); }
-    }, 250);
+      if (Date.now() >= game.endAt) { reveal(true); return; }
+      renderCountdown();
+      var sec = Math.ceil((game.endAt - Date.now()) / 1000);
+      if (sec !== lastSec && sec <= 5) { PS.sound.tick(sec <= 3); }
+      lastSec = sec;
+    }, 100);
   }
   function stopTick() { if (tick) { clearInterval(tick); tick = null; } }
 
@@ -209,6 +236,13 @@ PS.startTV = function () {
 
   function renderReveal() {
     var r = game.reveal;
+    $('tv-reveal').className = suspense ? 'screen suspense' : 'screen';
+    if (suspense) {
+      $('tv-r-round').textContent = 'Frage ' + (game.idx + 1) + ' von ' + game.questions.length;
+      $('tv-r-question').textContent = r.question;
+      $('tv-r-answer').textContent = '?';
+      return;
+    }
     $('tv-r-round').textContent = 'Frage ' + (game.idx + 1) + ' von ' + game.questions.length;
     $('tv-r-question').textContent = r.question;
     $('tv-r-answer').textContent = PS.fmt(r.answer) + (r.unit ? ' ' + r.unit : '');
@@ -267,6 +301,7 @@ PS.startTV = function () {
         } else {
           players[data.id] = { id: data.id, name: name, score: 0 };
           order.push(data.id);
+          PS.sound.join();
         }
       } else {
         players[data.id].name = name;
@@ -281,7 +316,7 @@ PS.startTV = function () {
     } else if (data.type === 'leave' && players[data.id]) {
       delete players[data.id];
       order.splice(order.indexOf(data.id), 1);
-      if (state.phase === 'question' && game && Object.keys(game.answers).length >= order.length && order.length) { reveal(); }
+      if (state.phase === 'question' && game && Object.keys(game.answers).length >= order.length && order.length) { reveal(false); }
       else { update(); }
     }
   }
@@ -297,9 +332,11 @@ PS.startTV = function () {
   for (var b = 0; b < btns.length; b++) {
     btns[b].onclick = function () {
       var act = this.getAttribute('data-act');
+      if (act === 'mute') { this.blur(); } // sonst würde OK danach den Ton umschalten
       if (act === 'next') { advance(); }
       if (act === 'lobby') { toLobby(); }
       if (act === 'end') { endGame(); }
+      if (act === 'mute') { PS.sound.toggle(); renderMute(); }
       if (act === 'full') {
         var el = document.documentElement;
         var fn = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -307,6 +344,11 @@ PS.startTV = function () {
       }
     };
   }
+
+  function renderMute() { $('tv-mute').textContent = PS.sound.isMuted() ? 'Ton aus' : 'Ton an'; }
+  renderMute();
+  document.addEventListener('click', function () { PS.sound.unlock(); });
+  document.addEventListener('keydown', function () { PS.sound.unlock(); });
 
   // QR-Code
   $('tv-room').textContent = 'Raumcode: ' + room;
