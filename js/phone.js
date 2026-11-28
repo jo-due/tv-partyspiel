@@ -5,10 +5,11 @@ PS.startPhone = function (room) {
   $('phone').className = 'phone';
 
   var T = PS.PREFIX + room;
-  var myId = PS.store.get('ps_id_' + room);
-  if (!myId) { myId = PS.randomCode(10); PS.store.set('ps_id_' + room, myId); }
+  // Dauerhaft gespeichert, damit man nach einem App-Wechsel nicht neu beitreten muss
+  var myId = PS.store.getLocal('ps_id_' + room);
+  if (!myId) { myId = PS.randomCode(10); PS.store.setLocal('ps_id_' + room, myId); }
   var myName = PS.store.getLocal('ps_name') || '';
-  var joined = !!PS.store.get('ps_joined_' + room);
+  var joined = !!PS.store.getLocal('ps_joined_' + room) && !!myName;
 
   var send = null;
   var st = null;             // letzter Status vom TV
@@ -36,7 +37,7 @@ PS.startPhone = function (room) {
     if (!n) { $('p-name').focus(); return; }
     myName = n.slice(0, 20);
     PS.store.setLocal('ps_name', myName);
-    PS.store.set('ps_joined_' + room, '1');
+    PS.store.setLocal('ps_joined_' + room, '1');
     joined = true;
     sendJoin();
     show('p-wait');
@@ -83,6 +84,7 @@ PS.startPhone = function (room) {
         $('p-q-sent').className = 'hidden';
         $('p-q-err').textContent = '';
       }
+      $('p-q-end').className = isHost() ? 'secondary' : 'hidden';
       var end = Date.now() + (st.endsIn || 0);
       var upd = function () { $('p-q-time').textContent = Math.max(0, Math.ceil((end - Date.now()) / 1000)) + ' s'; };
       upd();
@@ -106,6 +108,7 @@ PS.startPhone = function (room) {
       $('p-r-total').textContent = m ? 'Gesamt: ' + m.score + ' Punkte' : '';
       $('p-r-host').className = isHost() ? '' : 'hidden';
       $('p-r-next').textContent = st.round >= st.total ? 'Zum Endstand' : 'Nächste Frage';
+      $('p-r-end').className = (isHost() && st.round < st.total) ? 'secondary' : 'hidden';
     }
 
     if (ph === 'final') {
@@ -138,9 +141,15 @@ PS.startPhone = function (room) {
   $('p-r-next').onclick = function () { control('next'); };
   $('p-f-lobby').onclick = function () { control('next'); };
 
+  $('p-q-end').onclick = endGame;
+  $('p-r-end').onclick = endGame;
+  function endGame() {
+    if (window.confirm('Spiel jetzt beenden und Endstand zeigen?')) { control('end'); }
+  }
+
   render();
 
-  PS.connect({
+  var conn = PS.connect({
     subscribe: [T + '/all'],
     onReady: function (s) { send = s; setStatus('verbunden', 'good'); sendJoin(); },
     onFail: function (txt) { setStatus(txt, 'bad'); },
@@ -151,4 +160,14 @@ PS.startPhone = function (room) {
       render();
     }
   });
+
+  // Zurück aus einer anderen App: Verbindung prüfen und beim TV melden
+  function onResume() {
+    if (document.hidden) { return; }
+    conn.ensure();
+    sendJoin();
+  }
+  document.addEventListener('visibilitychange', onResume);
+  window.addEventListener('pageshow', onResume);
+  window.addEventListener('focus', onResume);
 };

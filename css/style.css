@@ -79,3 +79,6 @@ button:focus { outline: 4px solid #ffd166; }
 /* Punktestand in der schmalen rechten Spalte */
 .tv-right .table { text-align: left; }
 .tv-right .r-pts { flex: 0 0 3em; }
+
+/* Zweitrangige Knöpfe am Handy (z. B. Spiel beenden) */
+.phone button.secondary { background: transparent; border: 2px solid #3a3f6e; color: #c9cbe0; font-size: 18px; padding: 12px; margin-top: 28px; }

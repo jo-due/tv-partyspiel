@@ -123,6 +123,14 @@ PS.startTV = function () {
     else if (state.phase === 'final') { game = null; state.phase = 'lobby'; update(); }
   }
 
+  // Jederzeit zum Endstand springen (zählt nur die bisher vergebenen Punkte)
+  function endGame() {
+    if (state.phase !== 'question' && state.phase !== 'reveal') { return; }
+    stopTick();
+    state.phase = 'final';
+    update();
+  }
+
   function toLobby() { stopTick(); game = null; state.phase = 'lobby'; update(); }
 
   function startTick() {
@@ -215,7 +223,9 @@ PS.startTV = function () {
     }
     $('tv-r-results').innerHTML = html;
     $('tv-r-score').innerHTML = scoreHtml();
-    $('tv-r-next').textContent = (game.idx + 1 >= game.questions.length) ? 'Zum Endstand' : 'Nächste Frage';
+    var last = game.idx + 1 >= game.questions.length;
+    $('tv-r-next').textContent = last ? 'Zum Endstand' : 'Nächste Frage';
+    $('tv-r-end').className = last ? 'hidden' : '';
   }
 
   function scoreHtml() {
@@ -239,8 +249,25 @@ PS.startTV = function () {
     if (data.type === 'join') {
       var name = String(data.name || 'Spieler').slice(0, 20);
       if (!players[data.id]) {
-        players[data.id] = { id: data.id, name: name, score: 0 };
-        order.push(data.id);
+        // Gleicher Name schon da (z. B. Handy hat neu geladen)? Dann Platz und Punkte übernehmen.
+        var oldId = null;
+        for (var pid in players) {
+          if (players.hasOwnProperty(pid) && players[pid].name.toLowerCase() === name.toLowerCase()) { oldId = pid; }
+        }
+        if (oldId) {
+          var p = players[oldId];
+          delete players[oldId];
+          p.id = data.id;
+          players[data.id] = p;
+          order[order.indexOf(oldId)] = data.id;
+          if (game && game.answers.hasOwnProperty(oldId)) {
+            game.answers[data.id] = game.answers[oldId];
+            delete game.answers[oldId];
+          }
+        } else {
+          players[data.id] = { id: data.id, name: name, score: 0 };
+          order.push(data.id);
+        }
       } else {
         players[data.id].name = name;
       }
@@ -250,6 +277,7 @@ PS.startTV = function () {
     } else if (data.type === 'control' && data.id === hostId()) {
       if (data.action === 'next') { advance(); }
       if (data.action === 'lobby') { toLobby(); }
+      if (data.action === 'end') { endGame(); }
     } else if (data.type === 'leave' && players[data.id]) {
       delete players[data.id];
       order.splice(order.indexOf(data.id), 1);
@@ -271,6 +299,7 @@ PS.startTV = function () {
       var act = this.getAttribute('data-act');
       if (act === 'next') { advance(); }
       if (act === 'lobby') { toLobby(); }
+      if (act === 'end') { endGame(); }
       if (act === 'full') {
         var el = document.documentElement;
         var fn = el.requestFullscreen || el.webkitRequestFullscreen;

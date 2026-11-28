@@ -42,7 +42,7 @@
     <div class="timer"><div id="tv-q-bar" class="bar"></div></div>
     <div id="tv-q-time" class="time"></div>
     <div id="tv-q-players" class="chips center"></div>
-    <div class="tv-actions center"><button data-act="next">Auflösen</button></div>
+    <div class="tv-actions center"><button data-act="next">Auflösen</button><button data-act="end">Spiel beenden</button></div>
   </div>
 
   <div id="tv-reveal" class="screen hidden">
@@ -54,7 +54,7 @@
       <div class="tv-left"><h2>Schätzungen</h2><div id="tv-r-results" class="table"></div></div>
       <div class="tv-right"><h2>Punktestand</h2><div id="tv-r-score" class="table"></div></div>
     </div>
-    <div class="tv-actions center"><button id="tv-r-next" data-act="next" class="big">Nächste Frage</button></div>
+    <div class="tv-actions center"><button id="tv-r-next" data-act="next" class="big">Nächste Frage</button><button id="tv-r-end" data-act="end">Spiel beenden</button></div>
   </div>
 
   <div id="tv-final" class="screen hidden">
@@ -96,6 +96,7 @@
       <div id="p-q-err" class="bad"></div>
     </div>
     <p id="p-q-sent" class="big-text hidden"></p>
+    <button id="p-q-end" class="hidden">Spiel beenden</button>
   </div>
 
   <div id="p-reveal" class="screen hidden">
@@ -104,6 +105,7 @@
     <p id="p-r-mine" class="big-text"></p>
     <p id="p-r-total" class="muted"></p>
     <div id="p-r-host" class="hidden"><button id="p-r-next">Nächste Frage</button></div>
+    <button id="p-r-end" class="hidden">Spiel beenden</button>
   </div>
 
   <div id="p-final" class="screen hidden">

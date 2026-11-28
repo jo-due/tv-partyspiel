@@ -57,10 +57,22 @@ PS.store = {
 /* MQTT-Verbindung mit automatischem Neuverbinden.
    opts: { onReady(send, host), onFail(text), onMessage(topic, data), subscribe: [topics] } */
 PS.connect = function (opts) {
-  if (typeof Paho === 'undefined') { opts.onFail('MQTT-Bibliothek konnte nicht geladen werden'); return; }
+  var handle = { ensure: function () {} };
+  if (typeof Paho === 'undefined') { opts.onFail('MQTT-Bibliothek konnte nicht geladen werden'); return handle; }
   var idx = 0;
+  var current = null;
+  var connecting = false;
+
+  // Prüft die Verbindung (z. B. nach Rückkehr aus einer anderen App) und verbindet bei Bedarf neu
+  handle.ensure = function () {
+    if (connecting) { return; }
+    var ok = false;
+    try { ok = current && current.isConnected(); } catch (e) { ok = false; }
+    if (!ok) { idx = 0; tryNext(); }
+  };
 
   function tryNext() {
+    connecting = true;
     if (idx >= PS.BROKERS.length) {
       opts.onFail('Kein Server erreichbar – neuer Versuch …');
       idx = 0;
@@ -78,6 +90,7 @@ PS.connect = function (opts) {
       opts.onMessage(msg.destinationName, data);
     };
     client.onConnectionLost = function (resp) {
+      if (client !== current) { return; }
       if (resp.errorCode !== 0) {
         opts.onFail('Verbindung verloren – verbinde neu …');
         idx = 0;
@@ -89,6 +102,9 @@ PS.connect = function (opts) {
       timeout: 8,
       keepAliveInterval: 20,
       onSuccess: function () {
+        if (current && current !== client) { try { current.disconnect(); } catch (e) {} }
+        current = client;
+        connecting = false;
         for (var i = 0; i < opts.subscribe.length; i++) { client.subscribe(opts.subscribe[i]); }
         var send = function (topic, obj) {
           try {
@@ -103,4 +119,5 @@ PS.connect = function (opts) {
     });
   }
   tryNext();
+  return handle;
 };
