@@ -25,13 +25,14 @@ PS.startPhone = function (room) {
   var pen = { c: 0, w: 0, eraser: false };
   var pad = $('p-md-canvas');
   var padBoard = PS.board(pad);
-  var padW = 0;
+  var padW = 0;          // zuletzt gesetzte Größe der Zeichenfläche
 
   $('p-name').value = myName;
 
   function show(id) {
     var s = ['p-join', 'p-wait', 'p-question', 'p-reveal', 'p-final', 'p-mchoose', 'p-mdraw', 'p-mguess', 'p-mreveal'];
     for (var i = 0; i < s.length; i++) { $(s[i]).className = (s[i] === id) ? 'screen' : 'screen hidden'; }
+    $('phone').className = (id === 'p-mdraw') ? 'phone drawing' : 'phone';
   }
   function isHost() { return st && st.hostId === myId; }
   function amDrawer() { return st && st.drawerId === myId; }
@@ -245,7 +246,8 @@ PS.startPhone = function (room) {
 
   function renderDraw() {
     show('p-mdraw');
-    if (mal.turn !== st.round) {
+    var newTurn = mal.turn !== st.round;
+    if (newTurn) {
       // Neuer Zug: leere Fläche, beim TV nachfragen, falls dort schon etwas ist (z. B. nach Neuladen)
       mal = { turn: st.round, strokes: [], seq: 0, k: 0, pending: [], drawing: null, pick: null };
       padBoard.redraw(mal.strokes);
@@ -253,6 +255,7 @@ PS.startPhone = function (room) {
     }
     $('p-md-word').textContent = (secret && secret.turn === st.round && secret.word) ? secret.word : '…';
     sizePad();
+    if (newTurn && isLand()) { window.scrollTo(0, 0); }
     renderTools();
     renderGuessers();
     $('p-md-end').className = isHost() ? 'secondary' : 'hidden';
@@ -284,19 +287,38 @@ PS.startPhone = function (room) {
     $('p-mr-end').className = (isHost() && st.round < st.total) ? 'secondary' : 'hidden';
   }
 
-  // Zeichenfläche passend zur Handybreite (Seitenverhältnis 4:3 wie am TV)
+  // Zeichenfläche: hochkant volle Breite, quer so groß wie die Bildschirmhöhe erlaubt (immer 4:3 wie am TV)
+  var LAND = '(orientation: landscape) and (max-height: 600px)';
+  function isLand() { return !!(window.matchMedia && window.matchMedia(LAND).matches); }
   function sizePad() {
-    var w = pad.clientWidth;
-    if (!w || w === padW) { return; }
-    padW = w;
-    var h = Math.round(w * 0.75);
+    var w, h;
+    if (isLand()) {
+      var avW = pad.parentNode.clientWidth - $('p-md-toolbox').offsetWidth - 10;
+      var avH = window.innerHeight - $('p-md-row').offsetHeight - 14;
+      w = Math.max(120, Math.min(avW, Math.round(avH * 4 / 3)));
+    } else {
+      pad.style.width = '';
+      w = pad.clientWidth;
+    }
+    if (!w) { return; }
+    h = Math.round(w * 0.75);
+    var key = w + 'x' + h;
+    if (key === padW) { return; }
+    padW = key;
     var dpr = window.devicePixelRatio || 1;
+    if (isLand()) { pad.style.width = w + 'px'; }
     pad.style.height = h + 'px';
     pad.width = Math.round(w * dpr);
     pad.height = Math.round(h * dpr);
     padBoard.redraw(mal.strokes);
   }
-  window.addEventListener('resize', function () { padW = 0; if (st && st.phase === 'm-draw' && amDrawer()) { sizePad(); } });
+  function onRotate() {
+    padW = 0;
+    if (st && st.phase === 'm-draw' && amDrawer()) { sizePad(); if (isLand()) { window.scrollTo(0, 0); } }
+  }
+  window.addEventListener('resize', onRotate);
+  // iOS meldet die neue Höhe nach dem Drehen manchmal etwas später
+  window.addEventListener('orientationchange', function () { setTimeout(onRotate, 300); setTimeout(onRotate, 800); });
 
   function renderTools() {
     var h = '';

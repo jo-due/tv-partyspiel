@@ -152,15 +152,19 @@
   </div>
 
   <div id="p-mdraw" class="screen hidden">
-    <div class="p-row"><span>Du malst: <b id="p-md-word"></b></span><span id="p-md-time" class="time-s"></span></div>
-    <canvas id="p-md-canvas" class="m-pad"></canvas>
-    <div id="p-md-colors" class="m-tools"></div>
-    <div class="m-tools">
-      <button class="m-tool" data-tool="w0" title="dünn"><span class="m-dot thin"></span></button>
-      <button class="m-tool" data-tool="w1" title="dick"><span class="m-dot thick"></span></button>
-      <button class="m-tool" data-tool="eraser">Radierer</button>
-      <button class="m-tool" data-tool="undo">↶</button>
-      <button class="m-tool" data-tool="clear">Löschen</button>
+    <div id="p-md-row" class="p-row"><span>Du malst: <b id="p-md-word"></b></span><span id="p-md-time" class="time-s"></span></div>
+    <div class="m-area">
+      <canvas id="p-md-canvas" class="m-pad"></canvas>
+      <div id="p-md-toolbox" class="m-toolbox">
+        <div id="p-md-colors" class="m-tools"></div>
+        <div class="m-tools">
+          <button class="m-tool" data-tool="w0" title="dünn"><span class="m-dot thin"></span></button>
+          <button class="m-tool" data-tool="w1" title="dick"><span class="m-dot thick"></span></button>
+          <button class="m-tool" data-tool="eraser">Radierer</button>
+          <button class="m-tool" data-tool="undo">↶</button>
+          <button class="m-tool" data-tool="clear">Löschen</button>
+        </div>
+      </div>
     </div>
     <div class="muted m-label">Wer hat’s erraten? Antippen:</div>
     <div id="p-md-guessers" class="m-guessers"></div>

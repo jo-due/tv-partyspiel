@@ -161,3 +161,21 @@ button:focus { outline: 4px solid #ffd166; }
 .phone button.m-guesser.sel { border-color: #ffd166; background: #2a3070; }
 .phone button.m-confirm { background: #2bb673; }
 .phone button.m-opt { font-size: 26px; padding: 20px; background: #2a3070; }
+
+/* Handy quer beim Malen: Werkzeuge links, Zeichenfläche rechts, Rest darunter (scrollen) */
+@media (orientation: landscape) and (max-height: 600px) {
+  .phone.drawing { max-width: none; padding: 6px 12px 30px; }
+  .phone.drawing .p-head { display: none; }
+  .phone.drawing #p-md-row { font-size: 16px; line-height: 1.2; }
+  .phone.drawing .time-s { font-size: 18px; }
+  .phone.drawing .m-area { display: flex; align-items: flex-start; margin-top: 4px; }
+  .phone.drawing .m-pad { flex: 0 0 auto; margin: 0 0 0 10px; }
+  .phone.drawing .m-toolbox { order: -1; flex: 0 0 124px; }
+  .phone.drawing .m-tools { flex-wrap: wrap; margin: 0 -2px; }
+  .phone.drawing button.m-color { flex: 0 0 auto; width: calc(50% - 4px); height: 30px; margin: 2px; }
+  .phone.drawing button.m-tool { flex: 0 0 auto; width: calc(50% - 4px); margin: 2px; min-height: 36px; padding: 4px 1px; font-size: 12px; }
+  .phone.drawing button.m-tool[data-tool=clear] { width: calc(100% - 4px); }
+  .phone.drawing .m-tools + .m-tools { margin-top: 4px; }
+  .phone.drawing .m-guessers, .phone.drawing .m-label, .phone.drawing #p-md-confirm,
+  .phone.drawing #p-md-none, .phone.drawing #p-md-end { max-width: 520px; }
+}
