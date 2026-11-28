@@ -345,7 +345,7 @@ PS.startTV = function () {
     };
   }
 
-  function renderMute() { $('tv-mute').textContent = PS.sound.isMuted() ? 'Ton aus' : 'Ton an'; }
+  function renderMute() { $('tv-mute').className = PS.sound.isMuted() ? 'mute off' : 'mute on'; }
   renderMute();
   document.addEventListener('click', function () { PS.sound.unlock(); });
   document.addEventListener('keydown', function () { PS.sound.unlock(); });

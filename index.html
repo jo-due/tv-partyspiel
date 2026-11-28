@@ -3,129 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>TV-Partyspiel</title>
-<link rel="stylesheet" href="css/style.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.1.0/paho-mqtt.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
-<body>
-
-<!-- ======================= TV ======================= -->
-<div id="tv" class="hidden">
-
-  <div id="tv-lobby" class="screen hidden">
-    <div class="tv-cols">
-      <div class="tv-left">
-        <h1>TV-Partyspiel</h1>
-        <div id="tv-modes" class="modes"></div>
-        <h2>Spieler</h2>
-        <div id="tv-players" class="chips"></div>
-        <div class="tv-actions">
-          <button data-act="next" class="big">Spiel starten</button>
-          <button data-act="full">Vollbild</button>
-        </div>
-        <div class="hint">Start mit OK auf der Fernbedienung oder am Handy des ersten Spielers (★).</div>
-        <div id="tv-conn" class="hint warn"></div>
-      </div>
-      <div class="tv-right">
-        <div id="tv-qr" class="qr"></div>
-        <div id="tv-room" class="room"></div>
-        <div class="hint">Mit dem Handy scannen und mitspielen</div>
-      </div>
-    </div>
-  </div>
-
-  <div id="tv-question" class="screen hidden">
-    <div id="tv-q-round" class="round"></div>
-    <div id="tv-q-text" class="question"></div>
-    <div id="tv-q-unit" class="unit"></div>
-    <div class="timer"><div id="tv-q-bar" class="bar"></div></div>
-    <div id="tv-q-time" class="time"></div>
-    <div id="tv-q-players" class="chips center"></div>
-    <div class="tv-actions center"><button data-act="next">Auflösen</button><button data-act="end">Spiel beenden</button></div>
-  </div>
-
-  <div id="tv-reveal" class="screen hidden">
-    <div id="tv-r-round" class="round"></div>
-    <div id="tv-r-question" class="question small"></div>
-    <div class="answer-label">Richtige Antwort</div>
-    <div id="tv-r-answer" class="answer"></div>
-    <div class="tv-cols">
-      <div class="tv-left"><h2>Schätzungen</h2><div id="tv-r-results" class="table"></div></div>
-      <div class="tv-right"><h2>Punktestand</h2><div id="tv-r-score" class="table"></div></div>
-    </div>
-    <div class="tv-actions center"><button id="tv-r-next" data-act="next" class="big">Nächste Frage</button><button id="tv-r-end" data-act="end">Spiel beenden</button></div>
-  </div>
-
-  <div id="tv-final" class="screen hidden">
-    <div class="round">Endstand</div>
-    <div id="tv-f-winner" class="answer"></div>
-    <div id="tv-f-score" class="table narrow"></div>
-    <div class="tv-actions center"><button data-act="next" class="big">Zurück zum Menü</button></div>
-  </div>
-
-  <div id="tv-flash" class="flash hidden"></div>
-  <button id="tv-mute" class="mute" data-act="mute">Ton an</button>
-</div>
-
-<!-- ======================= Handy ======================= -->
-<div id="phone" class="hidden">
-  <div class="p-head"><span>TV-Partyspiel</span><span id="p-status" class="status">verbinde …</span></div>
-
-  <div id="p-join" class="screen hidden">
-    <h1>Mitspielen</h1>
-    <input id="p-name" maxlength="20" placeholder="Dein Name" autocomplete="off">
-    <button id="p-join-btn">Beitreten</button>
-  </div>
-
-  <div id="p-wait" class="screen hidden">
-    <p id="p-wait-text" class="big-text">Verbinde mit dem TV …</p>
-    <div id="p-host" class="hidden">
-      <p class="muted">Du bist Spielleiter.</p>
-      <button id="p-start">Spiel starten</button>
-    </div>
-    <p id="p-guest" class="muted hidden">Warte, bis der Spielleiter startet …</p>
-  </div>
-
-  <div id="p-question" class="screen hidden">
-    <div class="p-row"><span id="p-q-round" class="muted"></span><span id="p-q-time" class="time-s"></span></div>
-    <p id="p-q-text" class="big-text"></p>
-    <div id="p-q-form">
-      <input id="p-q-input" type="text" inputmode="decimal" placeholder="Deine Schätzung" autocomplete="off">
-      <div id="p-q-unit" class="muted"></div>
-      <button id="p-q-btn">Antwort senden</button>
-      <div id="p-q-err" class="bad"></div>
-    </div>
-    <p id="p-q-sent" class="big-text hidden"></p>
-    <button id="p-q-end" class="hidden">Spiel beenden</button>
-  </div>
-
-  <div id="p-reveal" class="screen hidden">
-    <div class="muted">Richtige Antwort</div>
-    <div id="p-r-answer" class="p-answer"></div>
-    <p id="p-r-mine" class="big-text"></p>
-    <p id="p-r-total" class="muted"></p>
-    <div id="p-r-host" class="hidden"><button id="p-r-next">Nächste Frage</button></div>
-    <button id="p-r-end" class="hidden">Spiel beenden</button>
-  </div>
-
-  <div id="p-final" class="screen hidden">
-    <h1>Endstand</h1>
-    <div id="p-f-list" class="table"></div>
-    <div id="p-f-host" class="hidden"><button id="p-f-lobby">Zurück zum Menü</button></div>
-  </div>
-</div>
-
-<script src="js/common.js"></script>
-<script src="js/sound.js"></script>
-<script src="js/fragen-schaetzen.js"></script>
-<script src="js/tv.js"></script>
-<script src="js/phone.js"></script>
+<body style="background:#14162b">
 <script>
-  (function () {
-    var room = PS.getParam('room');
-    if (room) { PS.startPhone(room); } else { PS.startTV(); }
-  })();
+/* Lader mit Cache-Schutz: Die Spieldateien werden bei jedem Start frisch geladen,
+   damit der TV nach einem Update nie eine alte Version zeigt. */
+(function () {
+  var t = '?t=' + Date.now();
+  var css = document.createElement('link');
+  css.rel = 'stylesheet'; css.href = 'css/style.css' + t;
+  document.head.appendChild(css);
+
+  var scripts = ['js/common.js', 'js/sound.js', 'js/fragen-schaetzen.js', 'js/tv.js', 'js/phone.js'];
+
+  function loadScript(i) {
+    if (i >= scripts.length) {
+      var room = PS.getParam('room');
+      if (room) { PS.startPhone(room); } else { PS.startTV(); }
+      return;
+    }
+    var s = document.createElement('script');
+    s.src = scripts[i] + t;
+    s.onload = function () { loadScript(i + 1); };
+    s.onerror = function () { document.body.innerHTML = '<p style="color:#fff;font-family:Arial">Laden fehlgeschlagen – bitte neu laden.</p>'; };
+    document.body.appendChild(s);
+  }
+
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', 'app.html' + t);
+  xhr.onload = function () {
+    var div = document.createElement('div');
+    div.innerHTML = xhr.responseText;
+    while (div.firstChild) { document.body.appendChild(div.firstChild); }
+    loadScript(0);
+  };
+  xhr.onerror = function () { document.body.innerHTML = '<p style="color:#fff;font-family:Arial">Laden fehlgeschlagen – bitte neu laden.</p>'; };
+  xhr.send();
+})();
 </script>
 </body>
 </html>
