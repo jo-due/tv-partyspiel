@@ -683,6 +683,7 @@ PS.startTV = function () {
 
   function render() {
     var ph = state.phase;
+    PS.setTheme('tv', ph, game ? game.mode : state.mode);
     var screen = (ph.indexOf('m-') === 0) ? 'malen' : ph;
     if (ph.indexOf('w-') === 0) { screen = 'w' + ph.slice(2); }   // w-vote → wvote
     if (ph.indexOf('a-') === 0) { screen = 'a' + ph.slice(2); }   // a-standing → astanding
@@ -698,6 +699,7 @@ PS.startTV = function () {
     if (ph === 'a-intro') { renderAbendIntro(); }
     if (ph === 'a-standing') { renderAbendStanding(); }
     if (ph === 'a-final') { renderAbendFinal(); }
+    renderSticker(ph);
     if (ph === 'lobby') { renderLobby(); }
     if (ph === 'question') { renderQuestion(); }
     if (ph === 'reveal') { renderReveal(); }
@@ -814,6 +816,27 @@ PS.startTV = function () {
     }
     $('tv-q-time').textContent = Math.ceil(left / 1000);
     $('tv-q-bar').style.width = (left / (SECONDS * 1000) * 100) + '%';
+  }
+
+  // Comic-Aufkleber oben rechts bei Auflösungen
+  var lastSticker = '';
+  function renderSticker(ph) {
+    var t = '';
+    if (!suspense && game && game.reveal) {
+      if (ph === 'reveal') {
+        t = 'BÄM!';
+        for (var i = 0; i < game.reveal.results.length; i++) { if (game.reveal.results[i].exact) { t = 'VOLLTREFFER!'; } }
+      }
+      if (ph === 'm-reveal') { t = game.reveal.winnerId ? 'ERRATEN!' : 'UPS!'; }
+      if (ph === 'w-reveal') { t = 'PROST!'; }
+    }
+    if (ph === 'a-standing') { t = 'ZACK!'; }
+    if (ph === 'a-final' && abend && abend.done) { t = 'BOOM!'; }
+    var el = $('tv-sticker');
+    if (!t) { el.className = 'sticker hidden'; lastSticker = ''; return; }
+    el.textContent = t;
+    if (t !== lastSticker) { el.className = 'sticker'; void el.offsetWidth; el.className = 'sticker pop'; }
+    lastSticker = t;
   }
 
   function renderReveal() {

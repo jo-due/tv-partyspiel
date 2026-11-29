@@ -127,6 +127,21 @@ PS.connect = function (opts) {
    Koordinaten 0..1000, unabhängig von der Bildschirmgröße. */
 PS.MAL_COLORS = ['#111111', '#e53935', '#1e66f5', '#2e9e44', '#fbc02d', '#fb8c00', '#8d5524', '#8e44ad'];
 PS.MAL_BG = '#ffffff';
+
+/* Hintergrundfarbe je Spiel (Look „Comic-Knall“): gelb = Menü/Schätz-Duell, blau = Mal-und-Rate,
+   pink = Trinkspiel, orange = Spieleabend-Zwischenstand und Siegerehrung */
+PS.themeFor = function (phase, mode) {
+  phase = phase || '';
+  if (phase.indexOf('a-') === 0) { return 'orange'; }
+  if (phase.indexOf('m-') === 0 || (phase === 'final' && mode === 'malen')) { return 'blau'; }
+  if (phase.indexOf('w-') === 0 || (phase === 'final' && mode === 'werwuerde')) { return 'pink'; }
+  return 'gelb';
+};
+PS.setTheme = function (side, phase, mode) {
+  var cls = side + '-body th-' + PS.themeFor(phase, mode);
+  if (document.body.className !== cls) { document.body.className = cls; }
+  document.body.style.background = '';
+};
 PS.MAL_WIDTHS = [0.008, 0.022, 0.06];   // dünn, dick, Radierer (Anteil der Breite)
 
 PS.board = function (canvas) {

@@ -117,6 +117,7 @@ PS.startPhone = function (room) {
 
     clearInterval(countdown);
     var ph = st.phase;
+    PS.setTheme('phone', ph, st.mode);
 
     if (ph === 'lobby') { renderLobby(mine); }
 
