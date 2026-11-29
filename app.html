@@ -4,12 +4,18 @@
   <div id="tv-lobby" class="screen hidden">
     <div class="tv-cols">
       <div class="tv-left">
-        <h1>Selonas Partyshow</h1>
-        <h2 id="tv-lobby-title" class="lobby-title"></h2>
+        <div class="lobby-head"><h1>Selonas Partyshow</h1><h2 id="tv-lobby-title" class="lobby-title"></h2></div>
+        <!-- Schritt 1: Spiel(e) -->
+        <div id="tv-step1" class="step"><span class="step-num">1</span><span id="tv-step1-title" class="step-title"></span><span id="tv-step1-hint" class="step-hint"></span></div>
         <div id="tv-modes" class="modes"></div>
-        <h2>Spieler</h2>
-        <div id="tv-players" class="chips"></div>
-        <div class="tv-actions">
+        <div id="tv-order" class="order hidden"></div>
+        <div id="tv-soon" class="soon-row hidden"></div>
+        <!-- Schritt 2: Länge -->
+        <div id="tv-step2" class="step"><span class="step-num">2</span><span class="step-title">Wie lange?</span><span id="tv-step2-hint" class="step-hint"></span></div>
+        <div id="tv-lens" class="lens"></div>
+        <!-- Schritt 3: Start -->
+        <div class="tv-actions step-actions">
+          <span id="tv-step3" class="step-num">3</span>
           <button id="tv-start" data-act="next" class="big">Spiel starten</button>
           <button id="tv-back" data-act="kind-back" class="hidden">← Zurück</button>
           <button data-act="full">Vollbild</button>
@@ -22,6 +28,8 @@
         <div id="tv-qr" class="qr"></div>
         <div id="tv-room" class="room"></div>
         <div class="hint">Mit dem Handy scannen und mitspielen</div>
+        <h2 class="players-title">Spieler</h2>
+        <div id="tv-players" class="chips players"></div>
       </div>
     </div>
   </div>

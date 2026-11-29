@@ -330,3 +330,56 @@ button:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink)
 @keyframes sticker-pop { 0% { transform: rotate(-8deg) scale(0); } 70% { transform: rotate(-8deg) scale(1.25); } 100% { transform: rotate(-8deg) scale(1); } }
 /* Kleingedrucktes in großen Comic-Zeilen ohne Umriss */
 .w-drink .w-sub, .w-drink .w-lazy, .answer .w-sub { -webkit-text-stroke: 0; text-shadow: none; font-family: Nunito, Arial, sans-serif; letter-spacing: 0; color: var(--ink); }
+
+/* ================= Menü in 3 Schritten ================= */
+.lobby-head { display: flex; align-items: center; flex-wrap: wrap; }
+.lobby-head h1 { margin: 0 0.4em 0.15em 0; }
+.lobby-title.tag { font-size: 1.6em !important; border-radius: 2em; padding: 0.1em 0.8em; margin: 0; }
+.lobby-title.tag-abend { background: #ff9a3c; }
+.lobby-title.tag-einzel { background: var(--blue); color: #fff; text-shadow: 0.06em 0.06em 0 var(--ink); }
+.step { display: flex; align-items: center; margin: 0.9em 0 0.4em; }
+.step-num { display: inline-block; flex: 0 0 auto; width: 1.7em; height: 1.7em; line-height: 1.75em; text-align: center; border-radius: 50%;
+            background: var(--ink); color: var(--bg); font-family: Bangers, Impact, sans-serif; font-size: 1.5em; margin-right: 0.5em; }
+.step-title { font-family: Bangers, Impact, sans-serif; font-size: 1.9em; letter-spacing: 0.04em; margin-right: 0.6em; }
+.step-hint { font-size: 1em; color: #333; font-weight: 800; }
+.modes.games { margin: 0 -0.5em; }
+.modes.games .mode { width: calc(33.33% - 1em); padding: 0.6em 0.9em; margin: 0.4em 0.5em; }
+.modes.games .mode-name { font-size: 1.7em; }
+.modes.games .mode.off { opacity: 1; }
+.modes.games .mode.off .mode-desc { color: #555; }
+.pick-num { display: inline-block; width: 1.3em; height: 1.3em; line-height: 1.25em; text-align: center; border-radius: 50%; border: 0.1em solid var(--ink);
+            background: #ffd21f; color: var(--ink); text-shadow: none; font-size: 0.85em; margin-right: 0.35em; vertical-align: 0.05em; }
+.order { font-size: 1.15em; font-weight: 900; margin: 0.6em 0 0; }
+.order-box { background: #fff; border: 0.15vw solid var(--ink); padding: 0.1em 0.6em; }
+.soon-row { margin-top: 0.5em; }
+.soon-row:empty { display: none; }
+.soon { display: inline-block; font-size: 0.9em; font-weight: 900; background: rgba(255, 255, 255, 0.6); border: 0.15vw dashed var(--ink);
+        padding: 0.15em 0.7em; margin: 0 0.6em 0 0; }
+.lens { display: flex; }
+.lens:empty { display: none; }
+.len { width: 10em; margin-right: 1em; background: #fff; border: 0.22vw solid var(--ink); box-shadow: 0.3vw 0.3vw 0 var(--ink);
+       text-align: center; padding: 0.35em 0; cursor: pointer; }
+.len.selected { background: var(--blue); color: #fff; transform: rotate(-2deg); }
+.len-name { font-weight: 900; font-size: 1.35em; }
+.len-sub { font-size: 0.85em; font-weight: 700; }
+.len.focus, .tv button.big.focus { outline: 0.35vw dashed var(--red); outline-offset: 0.35vw; }
+.step-actions { display: flex; align-items: center; margin-top: 1.1em; }
+.players-title { text-align: left; margin-top: 1em !important; }
+.chips.players { text-align: left; margin: 0; }
+.chips.players .chip { display: block; margin: 0 0 0.5em 0; font-size: 1.1em; }
+/* Menü kompakter, damit alles auf einen Bildschirm passt */
+#tv-lobby .lobby-head h1 { font-size: 2.7em; }
+#tv-lobby .step { margin: 0.55em 0 0.25em; }
+#tv-lobby .step-num { font-size: 1.25em; }
+#tv-lobby .step-title { font-size: 1.6em; }
+.modes.games .mode { padding: 0.45em 0.8em; }
+.modes.games .mode-name { font-size: 1.4em; line-height: 1.15; }
+.modes.games .mode-desc { font-size: 0.8em; }
+.order { margin-top: 0.4em; font-size: 1em; }
+.soon-row { margin-top: 0.4em; }
+.len { padding: 0.2em 0; }
+.len-name { font-size: 1.2em; }
+#tv-lobby .step-actions { margin-top: 0.8em; }
+#tv-lobby button { white-space: nowrap; }
+#tv-lobby .tv button.big, #tv-lobby button.big { font-size: 1.6em; }
+#tv-lobby .hint { margin-top: 0.5em; }

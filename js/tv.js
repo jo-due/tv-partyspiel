@@ -612,6 +612,10 @@ PS.startTV = function () {
     state.cursor = 0;
     if (k === 'abend') { state.mode = 'abend'; }
     else { state.mode = state.single; }
+    if (k === 'einzel') {   // Fernbedienung startet beim gerade gewählten Spiel
+      var sm = PS.singleModes();
+      for (var i = 0; i < sm.length; i++) { if (sm[i].id === state.mode) { state.cursor = i; } }
+    }
     update();
   }
 
@@ -624,35 +628,37 @@ PS.startTV = function () {
     PS.store.setLocal('ps_abend_seq', abendSeq.join(','));
     update();
   }
-  function cycleRounds() {
-    var opts = PS.modeById(state.mode).rounds, i = 0;
-    for (var k = 0; k < opts.length; k++) { if (opts[k].n === curRounds()) { i = k; } }
-    state.roundsBy[state.mode] = opts[(i + 1) % opts.length].n;
-    update();
+  function setRounds(n) {
+    var opts = PS.modeById(state.mode).rounds;
+    for (var k = 0; k < opts.length; k++) { if (opts[k].n === n) { state.roundsBy[state.mode] = n; update(); return; } }
   }
+
+  // Was die Fernbedienung im Menü der Reihe nach ansteuert: Spiele, Längen, Start
+  function menuItems() {
+    var items = [], k;
+    var games = state.kind === 'abend' ? PS.abendModes() : PS.singleModes();
+    for (k = 0; k < games.length; k++) { items.push({ t: 'game', id: games[k].id }); }
+    var opts = PS.modeById(state.mode).rounds;
+    if (opts.length > 1) { for (k = 0; k < opts.length; k++) { items.push({ t: 'len', n: opts[k].n }); } }
+    items.push({ t: 'go' });
+    return items;
+  }
+  function pickGame(id) { if (state.kind === 'abend') { toggleAbend(id); } else { setMode(id); } }
 
   // Fernbedienung ◀ ▶ im Menü
   function stepMode(dir) {
     if (!state.kind) { state.kindSel = state.kindSel === 'einzel' ? 'abend' : 'einzel'; render(); return; }
-    if (state.kind === 'abend') {
-      var n = PS.abendModes().length + 2;   // Spiele + Länge + Start
-      state.cursor = (state.cursor + dir + n) % n;
-      render();
-      return;
-    }
-    var r = PS.singleModes(), i = 0;
-    for (var k = 0; k < r.length; k++) { if (r[k].id === state.mode) { i = k; } }
-    setMode(r[(i + dir + r.length) % r.length].id);
+    var n = menuItems().length;
+    state.cursor = (Math.min(state.cursor, n - 1) + dir + n) % n;
+    render();
   }
 
   // Fernbedienung OK im Menü
   function lobbyOk() {
     if (!state.kind) { setKind(state.kindSel); return; }
-    if (state.kind === 'abend') {
-      var am = PS.abendModes();
-      if (state.cursor < am.length) { toggleAbend(am[state.cursor].id); return; }
-      if (state.cursor === am.length) { cycleRounds(); return; }
-    }
+    var items = menuItems(), it = items[Math.min(state.cursor, items.length - 1)];
+    if (it.t === 'game') { pickGame(it.id); return; }
+    if (it.t === 'len') { setRounds(it.n); return; }
     startGame();
   }
 
@@ -714,50 +720,72 @@ PS.startTV = function () {
   }
 
   function renderLobby() {
-    var html = '', i, kind = state.kind;
+    var html = '', i, kind = state.kind, items = kind ? menuItems() : [], cur = Math.min(state.cursor, items.length - 1);
+    function focus(t, v) { var it = items[cur]; return (it && it.t === t && (it.id === v || it.n === v || t === 'go')) ? ' focus' : ''; }
+    $('tv-step1').className = kind ? 'step' : 'hidden';
+    $('tv-step2').className = (kind && PS.modeById(state.mode).rounds.length > 1) ? 'step' : 'hidden';
+    $('tv-step3').className = kind ? 'step-num' : 'hidden';
+    $('tv-order').className = kind === 'abend' ? 'order' : 'order hidden';
+    $('tv-soon').className = kind ? 'soon-row' : 'soon-row hidden';
     if (!kind) {
       $('tv-lobby-title').textContent = 'Was wollt ihr spielen?';
+      $('tv-lobby-title').className = 'lobby-title';
       html += tile(' kind' + (state.kindSel === 'einzel' ? ' selected' : ''), 'data-kind="einzel"', '🎲 Einzelspiel', 'Ein Spiel aussuchen und los.');
       html += tile(' kind' + (state.kindSel === 'abend' ? ' selected' : ''), 'data-kind="abend"', '🏆 Spieleabend',
                    'Mehrere Spiele hintereinander, Platzpunkte, Siegerehrung.');
       $('tv-start').textContent = 'Weiter';
       $('tv-lobby-hint').textContent = 'Wählen mit ◀ ▶ auf der Fernbedienung oder am Handy des Spielleiters (★), weiter mit OK.';
-    } else if (kind === 'einzel') {
-      $('tv-lobby-title').textContent = 'Einzelspiel';
-      for (i = 0; i < PS.MODES.length; i++) {
-        var m = PS.MODES[i];
-        if (m.id === 'abend') { continue; }
-        html += tile((m.id === state.mode ? ' selected' : '') + (m.ready ? '' : ' soon'), 'data-mode="' + m.id + '"',
-                     PS.esc(m.short || m.name), m.ready ? PS.esc(m.desc) : 'kommt bald');
-      }
-      $('tv-start').textContent = 'Spiel starten';
-      $('tv-lobby-hint').textContent = 'Spiel wählen mit ◀ ▶ oder am Handy des Spielleiters (★), Start mit OK, Zurück = Spielart wechseln.';
     } else {
-      $('tv-lobby-title').textContent = 'Spieleabend';
-      var am = PS.abendModes();
-      for (i = 0; i < am.length; i++) {
-        var pos = abendSeq.indexOf(am[i].id);
-        html += tile((pos >= 0 ? ' selected' : ' off') + (state.cursor === i ? ' focus' : ''), 'data-pick="' + am[i].id + '"',
-                     (pos >= 0 ? (pos + 1) + '. ' : '') + PS.esc(am[i].short || am[i].name), pos >= 0 ? 'dabei' : 'nicht dabei');
+      var abendKind = kind === 'abend';
+      $('tv-lobby-title').textContent = abendKind ? 'Spieleabend' : 'Einzelspiel';
+      $('tv-lobby-title').className = 'lobby-title tag ' + (abendKind ? 'tag-abend' : 'tag-einzel');
+      $('tv-step1-title').textContent = abendKind ? 'Welche Spiele?' : 'Welches Spiel?';
+      $('tv-step1-hint').textContent = abendKind ? 'OK = dazu oder weg' : 'eins auswählen';
+      var games = abendKind ? PS.abendModes() : PS.singleModes();
+      for (i = 0; i < games.length; i++) {
+        var g = games[i], pos = abendSeq.indexOf(g.id);
+        var on = abendKind ? pos >= 0 : g.id === state.mode;
+        var num = (abendKind && on) ? '<span class="pick-num">' + (pos + 1) + '</span>' : '';
+        html += tile((on ? ' selected' : (abendKind ? ' off' : '')) + focus('game', g.id), 'data-mode="' + g.id + '"',
+                     num + PS.esc(g.short || g.name), abendKind ? (on ? 'dabei' : 'nicht dabei') : PS.esc(g.desc));
       }
-      html += tile(' len' + (state.cursor === am.length ? ' focus' : ''), 'data-len="1"',
-                   'Länge: ' + PS.modeById('abend').rounds[curRounds()].l, 'gilt für alle Spiele');
-      html += tile(' go' + (state.cursor === am.length + 1 ? ' focus' : ''), 'data-go="1"', '▶ Los geht’s', 'Spieleabend starten');
-      $('tv-start').textContent = 'Spieleabend starten';
-      $('tv-lobby-hint').textContent = '◀ ▶ wählen, OK = Spiel dazu/weg bzw. Länge ändern. Reihenfolge = Reihenfolge des Antippens. Zurück = Spielart wechseln.';
+      // Noch nicht fertige Spiele nur als kleiner Hinweis
+      var soon = '';
+      for (i = 0; i < PS.MODES.length; i++) {
+        if (!PS.MODES[i].ready) { soon += '<span class="soon">' + PS.esc(PS.MODES[i].name) + ' · bald</span>'; }
+      }
+      $('tv-soon').innerHTML = soon;
+      if (abendKind) {
+        var names = [];
+        for (i = 0; i < abendSeq.length; i++) { names.push(PS.esc(PS.modeById(abendSeq[i]).name)); }
+        $('tv-order').innerHTML = 'Reihenfolge: <span class="order-box">' + names.join(' → ') + '</span>';
+      }
+      // Länge
+      var opts = PS.modeById(state.mode).rounds, lh = '';
+      for (i = 0; i < opts.length; i++) {
+        lh += '<div class="len' + (opts[i].n === curRounds() ? ' selected' : '') + focus('len', opts[i].n) + '" data-len="' + opts[i].n + '">' +
+              '<div class="len-name">' + opts[i].l + '</div><div class="len-sub">' + PS.esc(opts[i].s) + '</div></div>';
+      }
+      $('tv-lens').innerHTML = opts.length > 1 ? lh : '';
+      $('tv-step2-hint').textContent = abendKind ? 'gilt für alle Spiele' : '';
+      $('tv-start').textContent = abendKind ? 'Spieleabend starten!' : PS.modeById(state.mode).name + ' starten!';
+      $('tv-lobby-hint').textContent = '◀ ▶ wählen · OK = antippen · Zurück-Taste = Spielart wechseln';
     }
+    $('tv-start').className = 'big' + (kind ? focus('go') : '');
+    if (!kind) { $('tv-lens').innerHTML = ''; }
+    $('tv-modes').className = kind ? 'modes games' : 'modes';
     $('tv-modes').innerHTML = html;
     $('tv-back').className = kind ? '' : 'hidden';
     var tiles = $('tv-modes').querySelectorAll('.mode');
     for (var t = 0; t < tiles.length; t++) {
       tiles[t].onclick = function () {
-        var a = this.getAttribute.bind(this);
-        if (a('data-kind')) { setKind(a('data-kind')); }
-        else if (a('data-mode')) { setMode(a('data-mode')); }
-        else if (a('data-pick')) { toggleAbend(a('data-pick')); }
-        else if (a('data-len')) { cycleRounds(); }
-        else if (a('data-go')) { startGame(); }
+        if (this.getAttribute('data-kind')) { setKind(this.getAttribute('data-kind')); }
+        else if (this.getAttribute('data-mode')) { pickGame(this.getAttribute('data-mode')); }
       };
+    }
+    var lens = $('tv-lens').querySelectorAll('.len');
+    for (var l = 0; l < lens.length; l++) {
+      lens[l].onclick = function () { setRounds(parseInt(this.getAttribute('data-len'), 10)); };
     }
 
     var pl = playerList();
@@ -775,9 +803,7 @@ PS.startTV = function () {
     if (!state.kind) {
       $('tv-settings').textContent = '';
     } else if (state.mode === 'abend') {
-      var names = [];
-      for (var s = 0; s < abendSeq.length; s++) { names.push(PS.modeById(abendSeq[s]).name); }
-      $('tv-settings').textContent = 'Spieleabend: ' + names.join(' → ') + ' · ' + PS.modeById('abend').rounds[n].l;
+      $('tv-settings').textContent = '';
     } else if (state.mode === 'werwuerde') {
       $('tv-settings').textContent = 'Trinkspiel · endlos · ' + VOTE_SECONDS + ' Sekunden zum Abstimmen · ab 18';
     } else if (state.mode === 'malen') {
