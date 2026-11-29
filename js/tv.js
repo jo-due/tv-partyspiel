@@ -1,17 +1,45 @@
 /* TV-Seite: Lobby, Modus-Menü, Spielleitung. */
 
+// pts: true = Modus vergibt Punkte und kann im Spieleabend vorkommen
 PS.MODES = [
-  { id: 'schaetzen', name: 'Schätz-Duell', desc: 'Wer schätzt am nächsten dran?', ready: true, def: 7,
+  { id: 'schaetzen', name: 'Schätz-Duell', desc: 'Wer schätzt am nächsten dran?', ready: true, pts: true, def: 7,
     rounds: [{ n: 5, l: 'Kurz', s: '5 Fragen' }, { n: 7, l: 'Normal', s: '7 Fragen' }, { n: 10, l: 'Lang', s: '10 Fragen' }] },
   { id: 'bluff',     name: 'Bluff-Quiz',   desc: 'Erfinde Antworten, finde die echte.', ready: false },
   { id: 'musik',     name: 'Musik-Raten',  desc: 'Erkenne den Song.', ready: false },
   // n = 0 heißt: jeder malt einmal
-  { id: 'malen',     name: 'Mal-und-Rate', desc: 'Einer malt am Handy, alle raten laut.', ready: true, def: 6,
+  { id: 'malen',     name: 'Mal-und-Rate', desc: 'Einer malt am Handy, alle raten laut.', ready: true, pts: true, def: 6,
     rounds: [{ n: 4, l: 'Kurz', s: '4 Züge' }, { n: 6, l: 'Normal', s: '6 Züge' }, { n: 0, l: 'Lang', s: 'Jeder 1×' }] },
   // Trinkspiel, läuft endlos bis „Spiel beenden“
   { id: 'werwuerde', name: 'Wer würde am ehesten …?', short: 'Wer würde …?', desc: 'Trinkspiel: Alle stimmen ab, wer am ehesten …', ready: true, def: 0,
-    rounds: [{ n: 0, l: 'Endlos', s: 'bis Spielende' }] }
+    rounds: [{ n: 0, l: 'Endlos', s: 'bis Spielende' }] },
+  // Mehrere Punkte-Spiele hintereinander; n = welche Länge (0 Kurz, 1 Normal, 2 Lang) für alle Spiele gilt
+  { id: 'abend',     name: 'Spieleabend',  desc: 'Mehrere Spiele hintereinander, ein Gesamtsieger.', ready: true, def: 1,
+    rounds: [{ n: 0, l: 'Kurz', s: 'kurze Spiele' }, { n: 1, l: 'Normal', s: 'normale Spiele' }, { n: 2, l: 'Lang', s: 'lange Spiele' }] }
 ];
+PS.PLACE_POINTS = [5, 3, 2, 1];   // Spieleabend: 1. bis 4. Platz, dahinter 0
+PS.abendModes = function () {
+  var r = [];
+  for (var i = 0; i < PS.MODES.length; i++) { if (PS.MODES[i].ready && PS.MODES[i].pts) { r.push(PS.MODES[i]); } }
+  return r;
+};
+// Nur gültige Spieleabend-Spiele, jedes höchstens einmal; leer → alle
+PS.cleanSeq = function (seq) {
+  var out = [];
+  if (seq && seq.length) {
+    for (var i = 0; i < seq.length; i++) {
+      var m = PS.modeById(seq[i]);
+      if (m.id === seq[i] && m.ready && m.pts && out.indexOf(m.id) < 0) { out.push(m.id); }
+    }
+  }
+  if (!out.length) { var a = PS.abendModes(); for (var k = 0; k < a.length; k++) { out.push(a[k].id); } }
+  return out;
+};
+// Plätze mit Gleichstand (1, 1, 3, …): list = [{ id, v }], höchster Wert vorn
+PS.places = function (list) {
+  var a = list.slice().sort(function (x, y) { return y.v - x.v; });
+  for (var i = 0; i < a.length; i++) { a[i].place = (i > 0 && a[i].v === a[i - 1].v) ? a[i - 1].place : i + 1; }
+  return a;
+};
 PS.modeById = function (id) {
   for (var i = 0; i < PS.MODES.length; i++) { if (PS.MODES[i].id === id) { return PS.MODES[i]; } }
   return PS.MODES[0];
@@ -45,6 +73,10 @@ PS.startTV = function () {
   for (var mi = 0; mi < PS.MODES.length; mi++) { if (PS.MODES[mi].ready) { state.roundsBy[PS.MODES[mi].id] = PS.MODES[mi].def; } }
   var game = null;
   var tick = null;
+  // Spieleabend: gewählte Spiele (Reihenfolge) und der laufende Abend
+  var savedSeq = PS.store.getLocal('ps_abend_seq');
+  var abendSeq = PS.cleanSeq(savedSeq ? savedSeq.split(',') : null);
+  var abend = null;
   var board = PS.board($('tv-m-canvas'));
 
   // ---------- Hilfen ----------
@@ -120,6 +152,12 @@ PS.startTV = function () {
       }
       if (state.phase === 'w-reveal') { msg.reveal = game.reveal; }
     }
+    if (state.phase === 'lobby') { msg.abendSeq = abendSeq; }
+    if (abend) {
+      msg.abend = { seq: abend.seq, i: abend.i, len: abend.len, total: abend.total };
+      if (state.phase === 'a-standing') { msg.abend.last = abend.last; }
+      if (state.phase === 'a-final') { msg.abend.done = abend.done; if (abend.done) { msg.abend.stats = abend.final.stats; } }
+    }
     send(T + '/all', msg);
     sendSecret();
   }
@@ -135,10 +173,15 @@ PS.startTV = function () {
   // ---------- Spielablauf ----------
   function startGame() {
     if (order.length === 0) { flash('Erst muss mindestens ein Handy beitreten.'); return; }
-    if (state.mode === 'malen') { startMalen(); return; }
-    if (state.mode === 'werwuerde') { startWer(); return; }
+    if (state.mode === 'abend') { startAbend(); return; }
+    startMode(state.mode, curRounds());
+  }
+
+  function startMode(id, n) {
+    if (id === 'malen') { startMalen(n); return; }
+    if (id === 'werwuerde') { startWer(); return; }
     for (var i = 0; i < order.length; i++) { players[order[i]].score = 0; }
-    game = { mode: 'schaetzen', questions: shuffle(SCHAETZFRAGEN).slice(0, curRounds()), idx: 0, answers: {}, endAt: 0, reveal: null };
+    game = { mode: 'schaetzen', questions: shuffle(SCHAETZFRAGEN).slice(0, n), idx: 0, answers: {}, times: {}, endAt: 0, reveal: null };
     nextQuestion();
   }
 
@@ -155,7 +198,10 @@ PS.startTV = function () {
   function onAnswer(id, round, value) {
     if (state.phase !== 'question' || !game || round !== game.idx + 1) { return; }
     if (!players[id] || typeof value !== 'number' || isNaN(value)) { return; }
-    if (!game.answers.hasOwnProperty(id)) { PS.sound.answer(); }
+    if (!game.answers.hasOwnProperty(id)) {
+      PS.sound.answer();
+      game.times[id] = SECONDS * 1000 - Math.max(0, game.endAt - Date.now());   // für die Statistik
+    }
     game.answers[id] = value;
     if (Object.keys(game.answers).length >= order.length) { reveal(false); }
     else { update(); }
@@ -182,6 +228,9 @@ PS.startTV = function () {
       res[i].points = group < 3 ? 3 - group : 0;
       if (res[i].dist === 0) { res[i].points += 2; res[i].exact = true; }
       players[res[i].id].score += res[i].points;
+      statAdd('spts', res[i].id, res[i].points);
+      if (res[i].exact) { statAdd('exact', res[i].id, 1); }
+      if (game.times.hasOwnProperty(res[i].id)) { statAdd('atime', res[i].id, game.times[res[i].id]); statAdd('acount', res[i].id, 1); }
     }
     game.reveal = { answer: q.a, unit: q.unit, question: q.q, results: res };
     state.phase = 'reveal';
@@ -200,10 +249,10 @@ PS.startTV = function () {
   }
 
   // ---------- Mal-und-Rate ----------
-  function startMalen() {
+  function startMalen(n) {
     if (order.length < 2) { flash('Für Mal-und-Rate braucht es mindestens 2 Spieler.'); return; }
     for (var i = 0; i < order.length; i++) { players[order[i]].score = 0; }
-    game = { mode: 'malen', turn: 0, total: curRounds() || order.length, words: shuffle(MALBEGRIFFE), wi: 0,
+    game = { mode: 'malen', turn: 0, total: n || order.length, words: shuffle(MALBEGRIFFE), wi: 0,
              drawerId: null, options: [], word: null, endAt: 0, strokes: [], seq: 0, reveal: null, lastSyncAsk: 0 };
     nextTurn();
   }
@@ -246,7 +295,10 @@ PS.startTV = function () {
     stopTick();
     var d = players[game.drawerId];
     var w = (winnerId && winnerId !== game.drawerId) ? players[winnerId] : null;
-    if (w) { w.score += 2; if (d) { d.score += 1; } }
+    if (w) {
+      w.score += 2; statAdd('guessed', w.id, 1);
+      if (d) { d.score += 1; statAdd('drawn', d.id, 1); }
+    }
     game.reveal = { word: game.word, winnerId: w ? w.id : null, winnerName: w ? w.name : '',
                     drawerId: game.drawerId, drawerName: d ? d.name : '', timeUp: !!timeUp };
     state.phase = 'm-reveal';
@@ -372,10 +424,129 @@ PS.startTV = function () {
     }, (delay + 2.0) * 1000);
   }
 
+  // ---------- Spieleabend ----------
+  function statAdd(key, id, v) {
+    if (!abend || !id) { return; }
+    var m = abend.stats[key];
+    m[id] = (m[id] || 0) + v;
+  }
+
+  function startAbend() {
+    if (order.length < 2) { flash('Für den Spieleabend braucht es mindestens 2 Spieler.'); return; }
+    abend = { seq: abendSeq.slice(), len: curRounds(), i: 0, total: {}, last: null, final: null,
+              podium: 0, done: false, timers: [],
+              stats: { spts: {}, exact: {}, atime: {}, acount: {}, guessed: {}, drawn: {}, wins: {} } };
+    for (var i = 0; i < order.length; i++) { abend.total[order[i]] = 0; players[order[i]].score = 0; }
+    game = null;
+    state.phase = 'a-intro';
+    update();
+  }
+
+  function abendRoundsFor(id) {
+    var m = PS.modeById(id);
+    return m.rounds[Math.min(abend.len, m.rounds.length - 1)].n;
+  }
+
+  function abendPlay() {
+    if (order.length < 2) { flash('Für den Spieleabend braucht es mindestens 2 Spieler.'); return; }
+    var id = abend.seq[abend.i];
+    startMode(id, abendRoundsFor(id));
+  }
+
+  // Ein Spiel des Abends ist vorbei: Platzpunkte vergeben, Zwischenstand zeigen
+  function abendStanding() {
+    var list = [];
+    for (var i = 0; i < order.length; i++) { list.push({ id: order[i], v: players[order[i]].score }); }
+    var rows = PS.places(list);
+    for (var k = 0; k < rows.length; k++) {
+      rows[k].pp = PS.PLACE_POINTS[rows[k].place - 1] || 0;
+      abend.total[rows[k].id] = (abend.total[rows[k].id] || 0) + rows[k].pp;
+      if (rows[k].place === 1) { statAdd('wins', rows[k].id, 1); }
+    }
+    abend.last = { mode: game.mode, rows: rows };
+    abend.i++;
+    game = null;
+    state.phase = 'a-standing';
+    update();
+    PS.sound.fanfare();
+  }
+
+  function totalRanking() {
+    var list = [];
+    for (var i = 0; i < order.length; i++) { list.push({ id: order[i], v: abend.total[order[i]] || 0 }); }
+    return PS.places(list);
+  }
+
+  // Siegerehrung: Platz 3, dann 2, dann 1 aufdecken
+  function abendCeremony() {
+    var rk = totalRanking();
+    abend.final = { rows: rk, stats: abendStats() };
+    abend.podium = 0;
+    abend.done = false;
+    state.phase = 'a-final';
+    update();
+    var steps = [3, 2, 1], t = 600;
+    for (var s = 0; s < steps.length; s++) {
+      (function (place, at, last) {
+        abend.timers.push(setTimeout(function () { PS.sound.drumroll(1.6); }, at));
+        abend.timers.push(setTimeout(function () {
+          abend.podium = 4 - place;
+          if (last) { abend.done = true; update(); PS.sound.winner(); }
+          else { render(); PS.sound.join(); }
+        }, at + 1800));
+      })(steps[s], t, s === steps.length - 1);
+      t += 2600;
+    }
+  }
+
+  // Auszeichnungen: nur, was in diesem Abend wirklich vorkam
+  function abendStats() {
+    var st = abend.stats, out = [];
+    function best(map, lowWins, minVal) {
+      var ids = [], val = null;
+      for (var id in map) {
+        if (!map.hasOwnProperty(id) || !players[id]) { continue; }
+        var v = map[id];
+        if (v < minVal) { continue; }
+        if (val === null || (lowWins ? v < val : v > val)) { val = v; ids = [id]; }
+        else if (v === val) { ids.push(id); }
+      }
+      return ids.length ? { ids: ids, v: val } : null;
+    }
+    // Teilen sich alle die Auszeichnung, ist sie nichts Besonderes → weglassen
+    function add(title, b, txt) { if (b && !(b.ids.length > 1 && b.ids.length >= order.length)) { out.push({ title: title, ids: b.ids, text: txt(b.v) }); } }
+    add('Bester Schätzer', best(st.spts, false, 1), function (v) { return v + ' Punkte im Schätz-Duell'; });
+    add('Volltreffer-König', best(st.exact, false, 1), function (v) { return v + '× genau richtig'; });
+    var avg = {};
+    for (var a in st.atime) { if (st.atime.hasOwnProperty(a) && st.acount[a]) { avg[a] = Math.round(st.atime[a] / st.acount[a] / 100) / 10; } }
+    add('Schnellste Finger', best(avg, true, 0), function (v) { return 'Ø ' + PS.fmt(v) + ' s pro Schätzung'; });
+    add('Bester Rater', best(st.guessed, false, 1), function (v) { return v + '× erraten'; });
+    add('Bester Zeichner', best(st.drawn, false, 1), function (v) { return v + ' Zeichnungen erraten'; });
+    if (abend.seq.length > 1) { add('Meiste Spielsiege', best(st.wins, false, 1), function (v) { return v + (v === 1 ? ' Sieg' : ' Siege'); }); }
+    return out;
+  }
+
+  function stopAbendTimers() {
+    if (!abend) { return; }
+    for (var i = 0; i < abend.timers.length; i++) { clearTimeout(abend.timers[i]); }
+    abend.timers = [];
+  }
+
+  // Spieler-ID hat sich geändert (Handy neu geladen): Abend-Daten mitnehmen
+  function abendRename(oldId, newId) {
+    if (!abend) { return; }
+    var maps = [abend.total];
+    for (var k in abend.stats) { if (abend.stats.hasOwnProperty(k)) { maps.push(abend.stats[k]); } }
+    for (var i = 0; i < maps.length; i++) {
+      if (maps[i].hasOwnProperty(oldId)) { maps[i][newId] = maps[i][oldId]; delete maps[i][oldId]; }
+    }
+  }
+
   // ---------- Gemeinsam ----------
   function goFinal() {
     stopTick();
     clearTimeout(suspenseTimer); suspense = false;
+    if (abend && game) { abendStanding(); return; }
     state.phase = 'final';
     update();
     PS.sound.winner();
@@ -394,17 +565,25 @@ PS.startTV = function () {
     else if (ph === 'w-vote') { werReveal(false); }
     else if (ph === 'w-reveal') { werNext(); }
     else if (ph === 'final') { game = null; state.phase = 'lobby'; update(); }
+    else if (ph === 'a-intro') { abendPlay(); }
+    else if (ph === 'a-standing') { if (abend.i < abend.seq.length) { abendPlay(); } else { abendCeremony(); } }
+    else if (ph === 'a-final') { if (abend.done) { toLobby(); } }
   }
 
   // Jederzeit zum Endstand springen (zählt nur die bisher vergebenen Punkte)
   function endGame() {
     var ph = state.phase;
-    if (ph === 'lobby' || ph === 'final') { return; }
-    if (ph === 'w-intro') { toLobby(); return; }
+    if (ph === 'lobby' || ph === 'final' || ph === 'a-final') { return; }
+    if (ph === 'w-intro' || ph === 'a-intro') { toLobby(); return; }
+    if (ph === 'a-standing') { abendCeremony(); return; }   // Abend vorzeitig beenden
     goFinal();
   }
 
-  function toLobby() { stopTick(); clearTimeout(suspenseTimer); suspense = false; game = null; state.phase = 'lobby'; update(); }
+  function toLobby() {
+    stopTick(); clearTimeout(suspenseTimer); suspense = false;
+    stopAbendTimers(); abend = null;
+    game = null; state.phase = 'lobby'; update();
+  }
 
   function setMode(id) {
     var m = PS.modeById(id);
@@ -448,10 +627,19 @@ PS.startTV = function () {
     var ph = state.phase;
     var screen = (ph.indexOf('m-') === 0) ? 'malen' : ph;
     if (ph.indexOf('w-') === 0) { screen = 'w' + ph.slice(2); }   // w-vote → wvote
-    var screens = ['lobby', 'question', 'reveal', 'final', 'malen', 'wintro', 'wvote', 'wreveal'];
+    if (ph.indexOf('a-') === 0) { screen = 'a' + ph.slice(2); }   // a-standing → astanding
+    var screens = ['lobby', 'question', 'reveal', 'final', 'malen', 'wintro', 'wvote', 'wreveal', 'aintro', 'astanding', 'afinal'];
     for (var i = 0; i < screens.length; i++) {
       $('tv-' + screens[i]).className = (screen === screens[i]) ? 'screen' : 'screen hidden';
     }
+    // Kleiner Hinweis oben rechts, solange ein Spiel des Abends läuft
+    if (abend && game) {
+      $('tv-abend-badge').textContent = 'Spieleabend · Spiel ' + (abend.i + 1) + ' von ' + abend.seq.length;
+      $('tv-abend-badge').className = 'a-badge';
+    } else { $('tv-abend-badge').className = 'a-badge hidden'; }
+    if (ph === 'a-intro') { renderAbendIntro(); }
+    if (ph === 'a-standing') { renderAbendStanding(); }
+    if (ph === 'a-final') { renderAbendFinal(); }
     if (ph === 'lobby') { renderLobby(); }
     if (ph === 'question') { renderQuestion(); }
     if (ph === 'reveal') { renderReveal(); }
@@ -487,7 +675,11 @@ PS.startTV = function () {
     }
     $('tv-conn').textContent = connected ? '' : 'Verbinde mit dem Server …';
     var n = curRounds();
-    if (state.mode === 'werwuerde') {
+    if (state.mode === 'abend') {
+      var names = [];
+      for (var s = 0; s < abendSeq.length; s++) { names.push(PS.modeById(abendSeq[s]).name); }
+      $('tv-settings').textContent = 'Spieleabend: ' + names.join(' → ') + ' · ' + PS.modeById('abend').rounds[n].l;
+    } else if (state.mode === 'werwuerde') {
       $('tv-settings').textContent = 'Trinkspiel · endlos · ' + VOTE_SECONDS + ' Sekunden zum Abstimmen · ab 18';
     } else if (state.mode === 'malen') {
       $('tv-settings').textContent = PS.modeById('malen').name + ': ' + (n ? n + ' Züge' : 'Jeder malt einmal') +
@@ -551,7 +743,7 @@ PS.startTV = function () {
     $('tv-r-results').innerHTML = html;
     $('tv-r-score').innerHTML = scoreHtml();
     var last = game.idx + 1 >= game.questions.length;
-    $('tv-r-next').textContent = last ? 'Zum Endstand' : 'Nächste Frage';
+    $('tv-r-next').textContent = last ? (abend ? 'Zum Zwischenstand' : 'Zum Endstand') : 'Nächste Frage';
     $('tv-r-end').className = last ? 'hidden' : '';
   }
 
@@ -588,7 +780,7 @@ PS.startTV = function () {
       }
       $('tv-m-result').innerHTML = '<div class="answer-label">Gesucht war</div><div class="m-word">' + PS.esc(r.word) +
         '</div><div class="m-res-text">' + txt + '</div>';
-      $('tv-m-next').textContent = game.turn >= game.total ? 'Zum Endstand' : 'Nächster Zug';
+      $('tv-m-next').textContent = game.turn >= game.total ? (abend ? 'Zum Zwischenstand' : 'Zum Endstand') : 'Nächster Zug';
     }
     $('tv-m-end').className = (ph === 'm-reveal' && game.turn >= game.total) ? 'hidden' : '';
     $('tv-m-score').innerHTML = scoreHtml();
@@ -648,6 +840,80 @@ PS.startTV = function () {
     $('tv-wr-score').innerHTML = scoreHtml();
   }
 
+  // ---------- Darstellung Spieleabend ----------
+  function abendLenText(id) {
+    var m = PS.modeById(id), r = m.rounds[Math.min(abend.len, m.rounds.length - 1)];
+    return r.s;
+  }
+
+  function renderAbendIntro() {
+    var html = '';
+    for (var i = 0; i < abend.seq.length; i++) {
+      html += '<div class="row"><span class="r-name">' + (i + 1) + '. ' + PS.esc(PS.modeById(abend.seq[i]).name) +
+              '</span><span class="r-val muted">' + PS.esc(abendLenText(abend.seq[i])) + '</span></div>';
+    }
+    $('tv-ai-list').innerHTML = html;
+  }
+
+  // Tabelle mit Plätzen; extra(row) liefert die rechte Spalte
+  function placeTable(rows, extra, val) {
+    var html = '';
+    for (var i = 0; i < rows.length; i++) {
+      var p = players[rows[i].id];
+      if (!p) { continue; }
+      html += '<div class="row' + (rows[i].place === 1 ? ' win' : '') + '"><span class="r-name">' + rows[i].place + '. ' +
+              av(p, 'small') + PS.esc(p.name) + '</span>' + (val ? '<span class="r-val">' + val(rows[i]) + '</span>' : '') +
+              '<span class="r-pts">' + extra(rows[i]) + '</span></div>';
+    }
+    return html;
+  }
+
+  function renderAbendStanding() {
+    var last = abend.last, m = PS.modeById(last.mode), more = abend.i < abend.seq.length;
+    $('tv-as-round').textContent = 'Spieleabend · Spiel ' + abend.i + ' von ' + abend.seq.length + ' geschafft';
+    $('tv-as-title').textContent = 'Zwischenstand';
+    $('tv-as-mode').textContent = m.name;
+    $('tv-as-results').innerHTML = placeTable(last.rows,
+      function (r) { return '+' + r.pp; },
+      function (r) { return r.v + (r.v === 1 ? ' Punkt' : ' Punkte'); });
+    $('tv-as-total').innerHTML = placeTable(totalRanking(), function (r) { return r.v; });
+    $('tv-as-next').textContent = more ? 'Weiter: ' + PS.modeById(abend.seq[abend.i]).name : 'Zur Siegerehrung';
+    $('tv-as-end').className = more ? '' : 'hidden';
+  }
+
+  function renderAbendFinal() {
+    var rows = abend.final.rows, cols = [2, 1, 3], html = '';
+    for (var c = 0; c < cols.length; c++) {
+      var place = cols[c], shown = abend.podium >= 4 - place, who = '';
+      for (var i = 0; i < rows.length; i++) {
+        var p = players[rows[i].id];
+        if (rows[i].place === place && p) {
+          who += '<div class="pd-who">' + av(p, 'big') + '<div>' + PS.esc(p.name) + '</div><div class="pd-pts">' + rows[i].v + ' P.</div></div>';
+        }
+      }
+      html += '<div class="pd-col pd-' + place + (shown ? ' show' : '') + '"><div class="pd-people">' + (who || '') +
+              '</div><div class="pd-step">' + place + '</div></div>';
+    }
+    $('tv-af-podium').innerHTML = html;
+    $('tv-af-title').textContent = abend.done ? namesOf(winnerIds()) + (winnerIds().length > 1 ? ' gewinnen den Abend!' : ' gewinnt den Abend!') : 'Und der Sieg geht an …';
+    $('tv-af-rest').className = abend.done ? 'a-cols' : 'a-cols invisible';
+    $('tv-af-actions').className = abend.done ? 'tv-actions center' : 'tv-actions center invisible';
+    $('tv-af-total').innerHTML = placeTable(rows, function (r) { return r.v; });
+    var st = abend.final.stats, sh = '';
+    for (var s = 0; s < st.length; s++) {
+      var avs = '';
+      for (var k = 0; k < st[s].ids.length; k++) { if (players[st[s].ids[k]]) { avs += av(players[st[s].ids[k]], 'small'); } }
+      sh += '<div class="a-stat"><span class="a-stat-title">' + PS.esc(st[s].title) + ':</span> ' + avs + namesOf(st[s].ids) +
+            ' <span class="muted">(' + PS.esc(st[s].text) + ')</span></div>';
+    }
+    $('tv-af-stats').innerHTML = sh || '<div class="muted">Keine besonderen Vorkommnisse.</div>';
+  }
+  function winnerIds() {
+    var ids = [], rows = abend.final.rows;
+    for (var i = 0; i < rows.length; i++) { if (rows[i].place === 1 && players[rows[i].id]) { ids.push(rows[i].id); } }
+    return ids;
+  }
+
   function scoreHtml() {
     var rk = ranking(), html = '';
     for (var i = 0; i < rk.length; i++) {
@@ -697,6 +963,8 @@ PS.startTV = function () {
             game.answers[data.id] = game.answers[oldId];
             delete game.answers[oldId];
           }
+          if (game && game.times && game.times.hasOwnProperty(oldId)) { game.times[data.id] = game.times[oldId]; delete game.times[oldId]; }
+          abendRename(oldId, data.id);
           if (isMalen() && game.drawerId === oldId) { game.drawerId = data.id; }
           if (isWer() && game.votes) {
             if (game.votes.hasOwnProperty(oldId)) { game.votes[data.id] = game.votes[oldId]; delete game.votes[oldId]; }
@@ -733,6 +1001,11 @@ PS.startTV = function () {
       if (data.action === 'lobby') { toLobby(); }
       if (data.action === 'end') { endGame(); }
       if (data.action === 'mode') { setMode(data.n); }
+      if (data.action === 'abendseq' && state.phase === 'lobby' && data.n && data.n.length) {
+        abendSeq = PS.cleanSeq(data.n);
+        PS.store.setLocal('ps_abend_seq', abendSeq.join(','));
+        update();
+      }
       if (data.action === 'rounds' && state.phase === 'lobby') {
         var opts = PS.modeById(state.mode).rounds;
         for (var o = 0; o < opts.length; o++) {

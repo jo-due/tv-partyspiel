@@ -32,7 +32,7 @@ PS.startPhone = function (room) {
 
   function show(id) {
     var s = ['p-join', 'p-wait', 'p-question', 'p-reveal', 'p-final', 'p-mchoose', 'p-mdraw', 'p-mguess', 'p-mreveal',
-             'p-wintro', 'p-wvote', 'p-wreveal'];
+             'p-wintro', 'p-wvote', 'p-wreveal', 'p-aintro', 'p-astanding', 'p-afinal'];
     for (var i = 0; i < s.length; i++) { $(s[i]).className = (s[i] === id) ? 'screen' : 'screen hidden'; }
     $('phone').className = (id === 'p-mdraw') ? 'phone drawing' : 'phone';
   }
@@ -154,7 +154,7 @@ PS.startPhone = function (room) {
       }
       $('p-r-total').textContent = mine ? 'Gesamt: ' + mine.score + ' Punkte' : '';
       $('p-r-host').className = isHost() ? '' : 'hidden';
-      $('p-r-next').textContent = st.round >= st.total ? 'Zum Endstand' : 'Nächste Frage';
+      $('p-r-next').textContent = st.round >= st.total ? (st.abend ? 'Zum Zwischenstand' : 'Zum Endstand') : 'Nächste Frage';
       $('p-r-end').className = (isHost() && st.round < st.total) ? 'secondary' : 'hidden';
     }
 
@@ -164,6 +164,9 @@ PS.startPhone = function (room) {
     if (ph === 'w-intro') { renderWerIntro(); }
     if (ph === 'w-vote') { renderWerVote(); }
     if (ph === 'w-reveal') { renderWerReveal(mine); }
+    if (ph === 'a-intro') { renderAbendIntro(); }
+    if (ph === 'a-standing') { renderAbendStanding(); }
+    if (ph === 'a-final') { renderAbendFinal(); }
 
     if (ph === 'final') {
       show('p-final');
@@ -212,9 +215,11 @@ PS.startPhone = function (room) {
     var rb = $('p-rounds').querySelectorAll('button');
     for (var b = 0; b < rb.length; b++) { rb[b].onclick = function () { control('rounds', parseInt(this.getAttribute('data-n'), 10)); }; }
 
+    renderAbendPicker();
+
     $('p-start').textContent = mode.name + ' starten';
     $('p-start').onclick = function () { control('next'); };
-    $('p-start-hint').textContent = ((st.mode === 'malen' || st.mode === 'werwuerde') && st.players.length < 2) ?
+    $('p-start-hint').textContent = ((st.mode === 'malen' || st.mode === 'werwuerde' || st.mode === 'abend') && st.players.length < 2) ?
       mode.name + ' braucht mindestens 2 Spieler.' : '';
   }
 
@@ -293,7 +298,7 @@ PS.startPhone = function (room) {
     $('p-mr-text').innerHTML = t;
     $('p-mr-total').textContent = mine ? 'Gesamt: ' + mine.score + ' Punkte' : '';
     $('p-mr-host').className = isHost() ? '' : 'hidden';
-    $('p-mr-next').textContent = st.round >= st.total ? 'Zum Endstand' : 'Nächster Zug';
+    $('p-mr-next').textContent = st.round >= st.total ? (st.abend ? 'Zum Zwischenstand' : 'Zum Endstand') : 'Nächster Zug';
     $('p-mr-end').className = (isHost() && st.round < st.total) ? 'secondary' : 'hidden';
   }
 
@@ -533,6 +538,100 @@ PS.startPhone = function (room) {
     $('p-wr-end').className = isHost() ? 'secondary' : 'hidden';
   }
 
+  // ---------- Spieleabend ----------
+  // Spielleiter: Spiele antippen = dazu (hinten anhängen) oder weg
+  function renderAbendPicker() {
+    if (st.mode !== 'abend') { $('p-abend').className = 'hidden'; return; }
+    $('p-abend').className = '';
+    var seq = st.abendSeq || [], am = PS.abendModes(), h = '';
+    for (var i = 0; i < am.length; i++) {
+      var pos = seq.indexOf(am[i].id);
+      h += '<button class="a-pick' + (pos >= 0 ? ' sel' : '') + '" data-id="' + am[i].id + '"><span class="a-num">' +
+           (pos >= 0 ? pos + 1 : '–') + '</span>' + PS.esc(am[i].name) + '</button>';
+    }
+    $('p-abend-modes').innerHTML = h;
+    var bs = $('p-abend-modes').querySelectorAll('button');
+    for (var j = 0; j < bs.length; j++) {
+      bs[j].onclick = function () {
+        var id = this.getAttribute('data-id'), next = seq.slice(), k = next.indexOf(id);
+        if (k >= 0) { next.splice(k, 1); } else { next.push(id); }
+        if (!next.length) { $('p-start-hint').textContent = 'Mindestens ein Spiel muss dabei sein.'; return; }
+        control('abendseq', next);
+      };
+    }
+  }
+
+  // Plätze mit Gleichstand aus der Gesamtwertung
+  function abendRows() {
+    var list = [];
+    for (var i = 0; i < st.players.length; i++) { list.push({ id: st.players[i].id, v: st.abend.total[st.players[i].id] || 0 }); }
+    return PS.places(list);
+  }
+  function abendTable(rows) {
+    var html = '';
+    for (var i = 0; i < rows.length; i++) {
+      var p = playerById(rows[i].id);
+      if (!p) { continue; }
+      html += '<div class="row' + (rows[i].id === myId ? ' me' : '') + '"><span>' + rows[i].place + '. ' +
+              PS.avatarHtml(p.avatar, p.name) + PS.esc(p.name) + '</span><span>' + rows[i].v + '</span></div>';
+    }
+    return html;
+  }
+  function myRow(rows) {
+    for (var i = 0; i < rows.length; i++) { if (rows[i].id === myId) { return rows[i]; } }
+    return null;
+  }
+
+  function renderAbendIntro() {
+    show('p-aintro');
+    var a = st.abend, h = '';
+    for (var i = 0; i < a.seq.length; i++) {
+      h += '<div class="row"><span>' + (i + 1) + '. ' + PS.esc(PS.modeById(a.seq[i]).name) + '</span></div>';
+    }
+    $('p-ai-list').innerHTML = h;
+    $('p-ai-host').className = isHost() ? '' : 'hidden';
+    $('p-ai-guest').className = isHost() ? 'muted hidden' : 'muted';
+  }
+
+  function renderAbendStanding() {
+    show('p-astanding');
+    var a = st.abend, last = a.last, more = a.i < a.seq.length;
+    $('p-as-round').textContent = 'Spieleabend · Spiel ' + a.i + ' von ' + a.seq.length;
+    var mine = myRow(last.rows);
+    $('p-as-mine').innerHTML = PS.esc(PS.modeById(last.mode).name) + ' vorbei!<br>' +
+      (mine ? 'Du bist <b>' + mine.place + '.</b> geworden: <span class="good">+' + mine.pp + ' Platzpunkte</span>'
+            : '<span class="muted">Du warst nicht dabei.</span>');
+    $('p-as-total').innerHTML = abendTable(abendRows());
+    $('p-as-host').className = isHost() ? '' : 'hidden';
+    $('p-as-next').textContent = more ? 'Weiter: ' + PS.modeById(a.seq[a.i]).name : 'Zur Siegerehrung';
+    $('p-as-end').className = (isHost() && more) ? 'secondary' : 'hidden';
+  }
+
+  function renderAbendFinal() {
+    show('p-afinal');
+    var a = st.abend;
+    if (!a.done) {
+      $('p-af-mine').innerHTML = 'Schau auf den TV! 🥁';
+      $('p-af-total').innerHTML = '';
+      $('p-af-stats').innerHTML = '';
+      $('p-af-host').className = 'hidden';
+      return;
+    }
+    var rows = abendRows(), mine = myRow(rows);
+    $('p-af-mine').innerHTML = mine ? (mine.place === 1 ? '<span class="good">🏆 Du hast den Abend gewonnen!</span>' :
+      'Du bist <b>' + mine.place + '.</b> geworden.') : '';
+    $('p-af-total').innerHTML = abendTable(rows);
+    var sh = '', stats = a.stats || [];
+    for (var i = 0; i < stats.length; i++) {
+      var names = [];
+      for (var k = 0; k < stats[i].ids.length; k++) { var p = playerById(stats[i].ids[k]); if (p) { names.push(p.name); } }
+      sh += '<div class="p-stat"><b>' + PS.esc(stats[i].title) + ':</b> ' + PS.esc(names.join(', ')) +
+            ' <span class="muted">(' + PS.esc(stats[i].text) + ')</span></div>';
+    }
+    $('p-af-stats').innerHTML = sh;
+    $('p-af-host').className = isHost() ? '' : 'hidden';
+  }
+
   // ---------- Schätz-Duell ----------
   function submitAnswer() {
     var v = PS.parseNumber($('p-q-input').value);
@@ -553,6 +652,12 @@ PS.startPhone = function (room) {
   $('p-wi-go').onclick = function () { control('next'); };
   $('p-wr-next').onclick = function () { control('next'); };
   $('p-f-lobby').onclick = function () { control('next'); };
+  $('p-ai-go').onclick = function () { control('next'); };
+  $('p-as-next').onclick = function () { control('next'); };
+  $('p-af-lobby').onclick = function () { control('next'); };
+  $('p-as-end').onclick = function () {
+    if (window.confirm('Abend jetzt beenden und zur Siegerehrung?')) { control('end'); }
+  };
 
   var endBtns = ['p-q-end', 'p-r-end', 'p-mc-end', 'p-md-end', 'p-mg-end', 'p-mr-end', 'p-wv-end', 'p-wr-end'];
   for (var eb = 0; eb < endBtns.length; eb++) { $(endBtns[eb]).onclick = endGame; }

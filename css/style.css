@@ -213,3 +213,50 @@ button:focus { outline: 4px solid #ffd166; }
 .mode { width: calc(33.33% - 1em); padding: 0.8em 1em; }
 .mode-name { font-size: 1.35em; }
 .mode-desc { font-size: 0.9em; }
+
+/* ================= Spieleabend ================= */
+.invisible { visibility: hidden; }
+.a-badge { position: fixed; top: 0.8vw; right: 1.5vw; font-size: 1em; color: #9aa0c3; background: #22264a;
+           padding: 0.3em 0.9em; border-radius: 2em; }
+.a-intro { text-align: center; margin-top: 3vw; }
+.a-intro h1 { margin-bottom: 0.6em; }
+.a-intro .table { text-align: left; }
+.a-intro .muted { font-size: 1.3em; line-height: 1.5; margin-top: 1.5em; }
+.a-cols { display: flex; }
+.a-cols > div { flex: 1; padding: 0 1.5vw; min-width: 0; }
+#tv-astanding .r-val { flex: 0 0 7em; color: #9aa0c3; }
+#tv-astanding .r-pts, #tv-afinal .r-pts { flex: 0 0 4em; }
+#tv-astanding .question.small { margin-top: 0.2em; }
+.a-title { text-align: center; font-size: 2em; font-weight: bold; color: #ffd166; margin: 0.1em 0 0.2em; }
+.podium { display: flex; justify-content: center; align-items: flex-end; height: 15vw; }
+.pd-col { width: 17vw; margin: 0 0.6vw; text-align: center; }
+.pd-people { visibility: hidden; font-size: 1.05em; }
+.pd-col.show .pd-people { visibility: visible; }
+.pd-who { display: inline-block; margin: 0 0.4em 0.3em; }
+.pd-who .av { margin: 0; }
+.pd-pts { color: #9aa0c3; font-size: 0.85em; }
+.pd-step { background: #22264a; border-radius: 0.6vw 0.6vw 0 0; font-size: 2em; font-weight: bold; color: #6b7096;
+           display: flex; align-items: center; justify-content: center; }
+.pd-1 .pd-step { height: 5.5vw; }
+.pd-2 .pd-step { height: 4vw; }
+.pd-3 .pd-step { height: 2.8vw; }
+.pd-who .av.big { width: 1.8em; height: 1.8em; line-height: 1.8em; }
+.pd-col.show .pd-step { color: #fff; }
+.pd-1.show .pd-step { background: #b8901f; }
+.pd-2.show .pd-step { background: #7c8299; }
+.pd-3.show .pd-step { background: #8a5a2b; }
+#tv-afinal h2 { margin: 0.5em 0 0.3em; }
+#tv-afinal .table .row { font-size: 1.15em; padding: 0.25em 0.8em; }
+#tv-afinal .tv-actions { margin-top: 0.8em; }
+.a-stat { font-size: 1.1em; padding: 0.25em 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a-stat-title { color: #ffd166; font-weight: bold; }
+
+/* Handy: Spieleabend */
+.phone button.a-pick { text-align: left; background: #22264a; border: 3px solid transparent; font-size: 19px; padding: 12px 14px; margin-top: 8px; }
+.phone button.a-pick.sel { background: #2a3070; border-color: #ffd166; }
+.a-num { display: inline-block; width: 30px; height: 30px; line-height: 30px; text-align: center; border-radius: 50%;
+         background: #3a3f6e; margin-right: 10px; font-weight: bold; }
+.a-pick.sel .a-num { background: #ffd166; color: #14162b; }
+.p-sub { margin-top: 16px; }
+.p-stat { margin-top: 12px; font-size: 17px; }
+.p-stat b { color: #ffd166; }

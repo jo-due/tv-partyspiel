@@ -11,6 +11,7 @@ Partyspiel für den Samsung Smart TV: Der TV ist das Spielbrett, die Handys sind
 - Musik-Raten (geplant)
 - Mal-und-Rate ✔
 - Wer würde am ehesten …? (Trinkspiel, ab 18) ✔
+- Spieleabend: mehrere Punkte-Spiele hintereinander, Platzpunkte 5/3/2/1, Siegerehrung ✔
 
 ## Technik
 - Reine Webseite (GitHub Pages), Kommunikation über öffentlichen MQTT-Broker (HiveMQ, Fallback EMQX/Mosquitto)
