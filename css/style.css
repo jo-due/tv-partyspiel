@@ -179,3 +179,37 @@ button:focus { outline: 4px solid #ffd166; }
   .phone.drawing .m-guessers, .phone.drawing .m-label, .phone.drawing #p-md-confirm,
   .phone.drawing #p-md-none, .phone.drawing #p-md-end { max-width: 520px; }
 }
+
+/* ================= Wer würde am ehesten …? (Trinkspiel) ================= */
+.emo { width: 1.1em; height: 1.1em; vertical-align: -0.15em; }
+.w-intro { text-align: center; margin-top: 3vw; }
+.w-big .emo { width: 7vw; height: 7vw; }
+.w-intro h1 { margin: 0.3em 0; }
+.w-warn { font-size: 2em; color: #ffd166; font-weight: bold; margin: 0.6em 0; }
+.w-intro .muted { font-size: 1.4em; line-height: 1.5; }
+.w-prefix { font-size: 1.8em; text-align: center; color: #c9cbe0; margin-top: 1.2em; }
+.w-prefix + .question { margin-top: 0.3em; }
+.w-drink { text-align: center; font-size: 2.6em; font-weight: bold; color: #ffd166; margin: 0.4em 0 0.2em; }
+.w-drink .av { margin: 0 0.1em; }
+#tv-wreveal .question.small { font-size: 1.6em; margin-top: 0.3em; }
+#tv-wreveal h2 { margin-top: 0.5em; }
+#tv-wreveal .table .row { padding: 0.25em 0.8em; font-size: 1.2em; }
+#tv-wreveal .tv-actions { margin-top: 1em; }
+.w-q { font-size: 1.4em; }
+.w-sub { font-size: 0.45em; color: #9aa0c3; font-weight: normal; }
+.w-lazy { font-size: 0.45em; color: #ff6b6b; font-weight: normal; margin-top: 0.4em; }
+.w-title { font-size: 0.5em; color: #ffd166; margin-bottom: 0.3em; }
+#tv-wr-votes .row { align-items: center; }
+.w-from { flex: 0 0 9em; text-align: right; }
+.w-from .av { margin: 0 0 0 0.15em; }
+.w-arrow { flex: 0 0 2em; text-align: center; color: #9aa0c3; }
+#tv-wr-votes .r-pts { flex: 0 0 3em; }
+.table .row.w-top { background: #5a4a14; }
+.w-p-prefix { margin: 14px 0 0; }
+.w-p-prefix + .big-text { margin-top: 4px; }
+.w-p-drink { color: #ffd166; }
+
+/* Menü am TV: drei Kacheln pro Reihe, damit „Spiel starten“ im Bild bleibt */
+.mode { width: calc(33.33% - 1em); padding: 0.8em 1em; }
+.mode-name { font-size: 1.35em; }
+.mode-desc { font-size: 0.9em; }

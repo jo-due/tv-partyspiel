@@ -17,6 +17,7 @@ PS.startPhone = function (room) {
   var sentRound = 0;         // Runde, in der ich schon geantwortet habe
   var sentValue = null;
   var countdown = null;
+  var vote = { round: 0, target: null };   // Wer würde: meine Stimme in dieser Frage
   var seenTv = false;
 
   // Mal-und-Rate
@@ -30,7 +31,8 @@ PS.startPhone = function (room) {
   $('p-name').value = myName;
 
   function show(id) {
-    var s = ['p-join', 'p-wait', 'p-question', 'p-reveal', 'p-final', 'p-mchoose', 'p-mdraw', 'p-mguess', 'p-mreveal'];
+    var s = ['p-join', 'p-wait', 'p-question', 'p-reveal', 'p-final', 'p-mchoose', 'p-mdraw', 'p-mguess', 'p-mreveal',
+             'p-wintro', 'p-wvote', 'p-wreveal'];
     for (var i = 0; i < s.length; i++) { $(s[i]).className = (s[i] === id) ? 'screen' : 'screen hidden'; }
     $('phone').className = (id === 'p-mdraw') ? 'phone drawing' : 'phone';
   }
@@ -159,9 +161,13 @@ PS.startPhone = function (room) {
     if (ph === 'm-choose') { renderChoose(); }
     if (ph === 'm-draw') { if (amDrawer()) { renderDraw(); } else { renderGuess(); } }
     if (ph === 'm-reveal') { renderMReveal(mine); }
+    if (ph === 'w-intro') { renderWerIntro(); }
+    if (ph === 'w-vote') { renderWerVote(); }
+    if (ph === 'w-reveal') { renderWerReveal(mine); }
 
     if (ph === 'final') {
       show('p-final');
+      $('p-final').querySelector('h1').textContent = st.mode === 'werwuerde' ? 'Strichliste 🍺' : 'Endstand';
       var rk = st.players.slice().sort(function (a, b) { return b.score - a.score; });
       var html = '';
       for (var j = 0; j < rk.length; j++) {
@@ -188,7 +194,7 @@ PS.startPhone = function (room) {
 
     var rm = PS.readyModes(), h = '';
     for (var m = 0; m < rm.length; m++) {
-      h += '<button data-mode="' + rm[m].id + '"' + (rm[m].id === st.mode ? ' class="sel"' : '') + '>' + PS.esc(rm[m].name) + '</button>';
+      h += '<button data-mode="' + rm[m].id + '"' + (rm[m].id === st.mode ? ' class="sel"' : '') + '>' + PS.esc(rm[m].short || rm[m].name) + '</button>';
     }
     $('p-modes').innerHTML = h;
     var mb = $('p-modes').querySelectorAll('button');
@@ -200,12 +206,16 @@ PS.startPhone = function (room) {
       h += '<button data-n="' + o.n + '"' + (o.n === st.rounds ? ' class="sel"' : '') + '>' + o.l + '<br><small>' + o.s + '</small></button>';
     }
     $('p-rounds').innerHTML = h;
+    // Nur eine Möglichkeit (z. B. endlos)? Dann Auswahl ausblenden
+    $('p-rounds').className = mode.rounds.length > 1 ? 'seg' : 'hidden';
+    $('p-rounds').previousElementSibling.className = mode.rounds.length > 1 ? 'muted' : 'hidden';
     var rb = $('p-rounds').querySelectorAll('button');
     for (var b = 0; b < rb.length; b++) { rb[b].onclick = function () { control('rounds', parseInt(this.getAttribute('data-n'), 10)); }; }
 
     $('p-start').textContent = mode.name + ' starten';
     $('p-start').onclick = function () { control('next'); };
-    $('p-start-hint').textContent = (st.mode === 'malen' && st.players.length < 2) ? 'Mal-und-Rate braucht mindestens 2 Spieler.' : '';
+    $('p-start-hint').textContent = ((st.mode === 'malen' || st.mode === 'werwuerde') && st.players.length < 2) ?
+      mode.name + ' braucht mindestens 2 Spieler.' : '';
   }
 
   // ---------- Mal-und-Rate ----------
@@ -465,6 +475,64 @@ PS.startPhone = function (room) {
     }
   }
 
+  // ---------- Wer würde am ehesten …? ----------
+  function renderWerIntro() {
+    show('p-wintro');
+    $('p-wi-host').className = isHost() ? '' : 'hidden';
+    $('p-wi-guest').className = isHost() ? 'muted hidden' : 'muted';
+  }
+
+  function renderWerVote() {
+    show('p-wvote');
+    if (vote.round !== st.round) { vote = { round: st.round, target: null }; }
+    $('p-wv-round').textContent = 'Frage ' + st.round;
+    $('p-wv-text').textContent = st.q.text;
+    // Nach Neuladen weiß das Handy die eigene Wahl nicht mehr – dann zumindest „abgestimmt“ anzeigen
+    var done = st.answered && st.answered.indexOf(myId) >= 0;
+    var h = '';
+    for (var i = 0; i < st.players.length; i++) {
+      var p = st.players[i];
+      h += '<button class="m-guesser' + (vote.target === p.id ? ' sel' : '') + '" data-id="' + p.id + '">' +
+           PS.avatarHtml(p.avatar, p.name) + '<span>' + PS.esc(p.name) + (p.id === myId ? ' (ich)' : '') + '</span></button>';
+    }
+    $('p-wv-players').innerHTML = h;
+    var bs = $('p-wv-players').querySelectorAll('button');
+    for (var j = 0; j < bs.length; j++) {
+      bs[j].onclick = function () {
+        vote.target = this.getAttribute('data-id');
+        tv({ type: 'vote', round: st.round, target: vote.target });
+        renderWerVote();
+      };
+    }
+    var t = vote.target ? playerById(vote.target) : null;
+    $('p-wv-info').innerHTML = t ? 'Deine Stimme: <b>' + PS.esc(t.name) + '</b> – du kannst noch umentscheiden.' :
+      (done ? 'Du hast abgestimmt.' : 'Tipp auf einen Namen. Wer nicht abstimmt, trinkt!');
+    $('p-wv-end').className = isHost() ? 'secondary' : 'hidden';
+    startCountdown('p-wv-time');
+  }
+
+  function renderWerReveal(mine) {
+    show('p-wreveal');
+    var r = st.reveal;
+    var iDrink = r.drinkers.indexOf(myId) >= 0, iLazy = r.lazy.indexOf(myId) >= 0;
+    var names = [];
+    for (var i = 0; i < r.drinkers.length; i++) { var p = playerById(r.drinkers[i]); if (p) { names.push(p.name); } }
+    $('p-wr-drink').textContent = iDrink || iLazy ? 'Trink! 🍺' : (names.length ? 'Prost!' : 'Glück gehabt');
+    var mineRow = null;
+    for (var k = 0; k < r.rows.length; k++) { if (r.rows[k].id === myId) { mineRow = r.rows[k]; } }
+    var n = mineRow ? mineRow.votes.length : 0;
+    var t = '';
+    if (iDrink) { t = '<span class="bad">Die meisten Stimmen gingen an dich (' + n + ').</span>'; }
+    else if (names.length) { t = 'Es trinkt: <b>' + PS.esc(names.join(', ')) + '</b>'; }
+    else { t = '<span class="muted">Keiner hat abgestimmt.</span>'; }
+    if (iLazy) { t += '<br><span class="bad">Du hast nicht abgestimmt – trink mit!</span>'; }
+    if (!iDrink && n) { t += '<br><span class="muted">Du hattest ' + n + (n === 1 ? ' Stimme' : ' Stimmen') + '.</span>'; }
+    $('p-wr-mine').innerHTML = t;
+    $('p-wr-total').textContent = mine ? 'Strichliste: ' + mine.score + '× getrunken' : '';
+    $('p-wr-host').className = isHost() ? '' : 'hidden';
+    $('p-wr-end').className = isHost() ? 'secondary' : 'hidden';
+  }
+
   // ---------- Schätz-Duell ----------
   function submitAnswer() {
     var v = PS.parseNumber($('p-q-input').value);
@@ -482,9 +550,11 @@ PS.startPhone = function (room) {
   $('p-q-input').onkeydown = function (e) { if (e.keyCode === 13) { submitAnswer(); } };
   $('p-r-next').onclick = function () { control('next'); };
   $('p-mr-next').onclick = function () { control('next'); };
+  $('p-wi-go').onclick = function () { control('next'); };
+  $('p-wr-next').onclick = function () { control('next'); };
   $('p-f-lobby').onclick = function () { control('next'); };
 
-  var endBtns = ['p-q-end', 'p-r-end', 'p-mc-end', 'p-md-end', 'p-mg-end', 'p-mr-end'];
+  var endBtns = ['p-q-end', 'p-r-end', 'p-mc-end', 'p-md-end', 'p-mg-end', 'p-mr-end', 'p-wv-end', 'p-wr-end'];
   for (var eb = 0; eb < endBtns.length; eb++) { $(endBtns[eb]).onclick = endGame; }
   function endGame() {
     if (window.confirm('Spiel jetzt beenden und Endstand zeigen?')) { control('end'); }

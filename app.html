@@ -68,6 +68,39 @@
     </div>
   </div>
 
+  <!-- Wer würde am ehesten …? (Trinkspiel) -->
+  <div id="tv-wintro" class="screen hidden">
+    <div class="w-intro">
+      <div class="w-big"><img class="emo" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/1f37b.svg" alt=""></div>
+      <h1>Wer würde am ehesten …?</h1>
+      <p class="w-warn">Nur für Erwachsene – trinkt verantwortungsvoll!</p>
+      <p class="muted">Alle stimmen geheim am Handy ab, auch für sich selbst. Wer die meisten Stimmen hat, trinkt.<br>
+        Wer nicht rechtzeitig abstimmt, trinkt auch. Wer fährt, trinkt Wasser.</p>
+    </div>
+    <div class="tv-actions center"><button data-act="next" class="big">Los geht’s</button><button data-act="lobby">Zurück zum Menü</button></div>
+  </div>
+
+  <div id="tv-wvote" class="screen hidden">
+    <div id="tv-w-round" class="round"></div>
+    <div class="w-prefix">Wer würde am ehesten …</div>
+    <div id="tv-w-text" class="question"></div>
+    <div class="timer"><div id="tv-w-bar" class="bar"></div></div>
+    <div id="tv-w-time" class="time"></div>
+    <div id="tv-w-players" class="chips center"></div>
+    <div class="tv-actions center"><button data-act="next">Auflösen</button><button data-act="end">Spiel beenden</button></div>
+  </div>
+
+  <div id="tv-wreveal" class="screen hidden">
+    <div id="tv-wr-round" class="round"></div>
+    <div id="tv-wr-question" class="question small"></div>
+    <div id="tv-wr-drink" class="w-drink"></div>
+    <div class="tv-cols">
+      <div class="tv-left"><h2>Wer hat wen gewählt?</h2><div id="tv-wr-votes" class="table"></div></div>
+      <div class="tv-right"><h2>Strichliste <img class="emo" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/1f37a.svg" alt=""></h2><div id="tv-wr-score" class="table"></div></div>
+    </div>
+    <div class="tv-actions center"><button data-act="next" class="big">Nächste Frage</button><button data-act="end">Spiel beenden</button></div>
+  </div>
+
   <div id="tv-final" class="screen hidden">
     <div class="round">Endstand</div>
     <div id="tv-f-winner" class="answer"></div>
@@ -187,6 +220,32 @@
     <p id="p-mr-total" class="muted"></p>
     <div id="p-mr-host" class="hidden"><button id="p-mr-next">Nächster Zug</button></div>
     <button id="p-mr-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <!-- Wer würde am ehesten …? -->
+  <div id="p-wintro" class="screen hidden">
+    <h1>🍻 Wer würde am ehesten …?</h1>
+    <p class="big-text warn">Nur für Erwachsene – trinkt verantwortungsvoll!</p>
+    <p class="muted">Stimm geheim ab, wer am ehesten … würde – auch du selbst ist erlaubt. Die meisten Stimmen trinken. Wer nicht abstimmt, trinkt auch.</p>
+    <div id="p-wi-host" class="hidden"><button id="p-wi-go">Los geht’s</button></div>
+    <p id="p-wi-guest" class="muted hidden">Gleich geht’s los …</p>
+  </div>
+
+  <div id="p-wvote" class="screen hidden">
+    <div class="p-row"><span id="p-wv-round" class="muted"></span><span id="p-wv-time" class="time-s"></span></div>
+    <p class="muted w-p-prefix">Wer würde am ehesten …</p>
+    <p id="p-wv-text" class="big-text"></p>
+    <div id="p-wv-players" class="m-guessers"></div>
+    <p id="p-wv-info" class="muted"></p>
+    <button id="p-wv-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <div id="p-wreveal" class="screen hidden">
+    <div id="p-wr-drink" class="p-answer w-p-drink"></div>
+    <p id="p-wr-mine" class="big-text"></p>
+    <p id="p-wr-total" class="muted"></p>
+    <div id="p-wr-host" class="hidden"><button id="p-wr-next">Nächste Frage</button></div>
+    <button id="p-wr-end" class="secondary hidden">Spiel beenden</button>
   </div>
 
   <div id="p-final" class="screen hidden">
