@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Musiktest</title>
+<style>
+  body { margin: 0; padding: 3vw 4vw; font-family: Arial, sans-serif; background: #14162b; color: #f2f2f7; font-size: 1.8vw; }
+  h1 { margin: 0 0 0.3em 0; }
+  p { margin: 0.3em 0 0.8em 0; color: #c9cbe0; }
+  button { font-size: 1em; padding: 0.6em 1.2em; margin: 0.3em 0.6em 0.3em 0; border: none; border-radius: 12px;
+           background: #5b6cff; color: #fff; }
+  button.stop { background: #444a6e; }
+  button:focus { outline: 4px solid #ffd166; }
+  .erg { display: inline-block; min-width: 10em; font-weight: bold; }
+  .ok { color: #6ee7a8; } .nein { color: #ff7b7b; } .warte { color: #ffd166; }
+  #ytbox { position: relative; width: 320px; height: 180px; margin-top: 0.5em; }
+  #ytdeckel { position: absolute; left: 0; top: 0; width: 320px; height: 180px; background: #14162b;
+              border: 2px dashed #444a6e; box-sizing: border-box; color: #c9cbe0; font-size: 14px;
+              display: flex; align-items: center; justify-content: center; }
+  #log { margin-top: 1em; color: #9a9cb8; font-size: 0.7em; white-space: pre-wrap; max-height: 30vh; overflow: auto; }
+</style>
+</head>
+<body>
+<h1>Musiktest</h1>
+<p>Bitte jeden Test einmal starten und sagen, was rechts steht und ob Musik aus dem TV kommt.</p>
+
+<div><button id="b1">1 – Deezer-Hörprobe</button> <span class="erg" id="e1">–</span></div>
+<div><button id="b2">2 – YouTube (versteckt)</button> <span class="erg" id="e2">–</span></div>
+<div><button id="b3">3 – Spotify im Browser?</button> <span class="erg" id="e3">–</span></div>
+<div><button id="b0" class="stop">Musik stoppen</button></div>
+
+<div id="ytbox"><div id="ytplayer"></div><div id="ytdeckel">Video verdeckt</div></div>
+
+<p>Test 4 (ohne Knopf): Starte in der Spotify-App des TVs einen Song, wechsle dann in den Browser auf diese Seite.
+Läuft die Musik weiter?</p>
+
+<div id="log"></div>
+
+<script>
+(function () {
+  var logEl = document.getElementById('log');
+  function log(t) { logEl.textContent += t + '\n'; }
+  function erg(nr, text, art) {
+    var el = document.getElementById('e' + nr);
+    el.textContent = text; el.className = 'erg ' + art;
+  }
+  log('Browser: ' + navigator.userAgent);
+
+  // ---------- 1: Deezer-Hörprobe (JSONP, keine Anmeldung) ----------
+  var audio = null;
+  function testDeezer() {
+    erg(1, 'lädt …', 'warte');
+    var name = 'dzcb' + new Date().getTime();
+    var fertig = false;
+    var timer = setTimeout(function () {
+      if (!fertig) { fertig = true; erg(1, 'keine Antwort', 'nein'); log('Deezer: Zeitüberschreitung'); }
+    }, 10000);
+    window[name] = function (res) {
+      if (fertig) { return; }
+      fertig = true; clearTimeout(timer);
+      try {
+        var t = res && res.data && res.data[0];
+        if (!t || !t.preview) { erg(1, 'keine Hörprobe', 'nein'); log('Deezer: Antwort ohne Hörprobe'); return; }
+        log('Deezer: gefunden "' + t.title + '" – ' + t.artist.name);
+        if (audio) { audio.pause(); }
+        audio = new Audio(t.preview);
+        audio.volume = 0.8;
+        var p = audio.play();
+        if (p && p.then) {
+          p.then(function () { erg(1, 'spielt?', 'ok'); log('Deezer: Wiedergabe gestartet'); },
+                 function (e) { erg(1, 'blockiert', 'nein'); log('Deezer: abgelehnt: ' + e.message); });
+        } else { erg(1, 'spielt?', 'ok'); }
+        audio.onerror = function () { erg(1, 'Fehler Ton', 'nein'); log('Deezer: Audio-Fehler'); };
+      } catch (e) { erg(1, 'Fehler', 'nein'); log('Deezer: ' + e.message); }
+    };
+    var s = document.createElement('script');
+    s.src = 'https://api.deezer.com/search?q=' + encodeURIComponent('queen bohemian rhapsody') +
+            '&limit=1&output=jsonp&callback=' + name;
+    s.onerror = function () {
+      if (!fertig) { fertig = true; clearTimeout(timer); erg(1, 'nicht erreichbar', 'nein'); log('Deezer: Skript lädt nicht'); }
+    };
+    document.body.appendChild(s);
+  }
+
+  // ---------- 2: YouTube-Player, Bild verdeckt ----------
+  var yt = null, ytBereit = false, ytWartet = false;
+  window.onYouTubeIframeAPIReady = function () {
+    log('YouTube: Schnittstelle geladen');
+    yt = new YT.Player('ytplayer', {
+      width: 320, height: 180, videoId: 'dQw4w9WgXcQ',
+      playerVars: { controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1 },
+      events: {
+        onReady: function () { ytBereit = true; log('YouTube: Player bereit'); if (ytWartet) { ytStart(); } },
+        onStateChange: function (ev) { log('YouTube: Zustand ' + ev.data); if (ev.data === 1) { erg(2, 'spielt?', 'ok'); } },
+        onError: function (ev) { erg(2, 'Fehler ' + ev.data, 'nein'); log('YouTube: Fehlercode ' + ev.data); }
+      }
+    });
+  };
+  function ytStart() {
+    try {
+      yt.seekTo(43, true);
+      yt.setVolume(80);
+      yt.playVideo();
+      setTimeout(function () {
+        var z = yt.getCurrentTime ? yt.getCurrentTime() : 0;
+        log('YouTube: Position nach 6 s: ' + Math.round(z) + ' s');
+        if (z > 44) { erg(2, 'läuft', 'ok'); }
+        else if (document.getElementById('e2').className.indexOf('nein') < 0) { erg(2, 'steht', 'nein'); }
+      }, 6000);
+    } catch (e) { erg(2, 'Fehler', 'nein'); log('YouTube: ' + e.message); }
+  }
+  function testYouTube() {
+    erg(2, 'lädt …', 'warte');
+    if (ytBereit) { ytStart(); return; }
+    ytWartet = true;
+    if (!document.getElementById('ytapi')) {
+      var s = document.createElement('script');
+      s.id = 'ytapi';
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.onerror = function () { erg(2, 'nicht erreichbar', 'nein'); log('YouTube: Skript lädt nicht'); };
+      document.body.appendChild(s);
+    }
+    setTimeout(function () { if (!ytBereit) { erg(2, 'lädt nicht', 'nein'); log('YouTube: Player nach 15 s nicht bereit'); } }, 15000);
+  }
+
+  // ---------- 3: Kann dieser Browser Spotify überhaupt abspielen? ----------
+  function testSpotify() {
+    erg(3, 'prüft …', 'warte');
+    // a) Kopierschutz Widevine vorhanden?
+    if (navigator.requestMediaKeySystemAccess) {
+      navigator.requestMediaKeySystemAccess('com.widevine.alpha', [{
+        initDataTypes: ['cenc'],
+        audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }]
+      }]).then(function () { log('Spotify: Widevine vorhanden'); },
+               function (e) { log('Spotify: kein Widevine (' + (e && e.message) + ')'); });
+    } else { log('Spotify: keine Kopierschutz-Schnittstelle'); }
+    // b) Spotify-Player mit absichtlich falschem Schlüssel starten:
+    //    "Anmeldefehler" = Browser wird unterstützt, "Startfehler" = Browser zu alt
+    window.onSpotifyWebPlaybackSDKReady = function () {
+      try {
+        var p = new Spotify.Player({ name: 'Musiktest', getOAuthToken: function (cb) { cb('absichtlich-falsch'); } });
+        p.addListener('initialization_error', function (e) { erg(3, 'Browser zu alt', 'nein'); log('Spotify: Startfehler: ' + e.message); });
+        p.addListener('authentication_error', function (e) { erg(3, 'möglich!', 'ok'); log('Spotify: Anmeldefehler (gut): ' + e.message); });
+        p.addListener('account_error', function (e) { erg(3, 'möglich!', 'ok'); log('Spotify: Kontofehler (gut): ' + e.message); });
+        p.connect();
+      } catch (e) { erg(3, 'Fehler', 'nein'); log('Spotify: ' + e.message); }
+    };
+    var s = document.createElement('script');
+    s.src = 'https://sdk.scdn.co/spotify-player.js';
+    s.onerror = function () { erg(3, 'nicht erreichbar', 'nein'); log('Spotify: Skript lädt nicht'); };
+    document.body.appendChild(s);
+    setTimeout(function () {
+      if (document.getElementById('e3').className.indexOf('warte') >= 0) { erg(3, 'keine Antwort', 'nein'); log('Spotify: nach 15 s keine Rückmeldung'); }
+    }, 15000);
+  }
+
+  function stopAll() {
+    if (audio) { audio.pause(); }
+    if (yt && yt.pauseVideo) { yt.pauseVideo(); }
+    log('Gestoppt');
+  }
+
+  window.onerror = function (m) { log('Skriptfehler: ' + m); };
+  document.getElementById('b1').onclick = testDeezer;
+  document.getElementById('b2').onclick = testYouTube;
+  document.getElementById('b3').onclick = testSpotify;
+  document.getElementById('b0').onclick = stopAll;
+  document.getElementById('b1').focus();
+})();
+</script>
+</body>
+</html>
