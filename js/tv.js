@@ -4,7 +4,10 @@
 PS.MODES = [
   { id: 'schaetzen', name: 'Schätz-Duell', desc: 'Wer schätzt am nächsten dran?', ready: true, pts: true, def: 7,
     rounds: [{ n: 5, l: 'Kurz', s: '5 Fragen' }, { n: 7, l: 'Normal', s: '7 Fragen' }, { n: 10, l: 'Lang', s: '10 Fragen' }] },
-  { id: 'bluff',     name: 'Bluff-Quiz',   desc: 'Erfinde Antworten, finde die echte.', ready: false },
+  // x: true = nur im Einzelspiel wählbar (der Spieleabend nutzt nur Kurz/Normal/Lang)
+  { id: 'bluff',     name: 'Bluff-Quiz',   desc: 'Erfinde Antworten, finde die echte.', ready: true, pts: true, def: 5, min: 3,
+    rounds: [{ n: 3, l: 'Kurz', s: '3 Fragen' }, { n: 5, l: 'Normal', s: '5 Fragen' }, { n: 7, l: 'Lang', s: '7 Fragen' },
+             { n: 10, l: 'Extra lang', s: '10 Fragen', x: true }] },
   { id: 'musik',     name: 'Musik-Raten',  desc: 'Erkenne den Song.', ready: false },
   // n = 0 heißt: jeder malt einmal
   { id: 'malen',     name: 'Mal-und-Rate', desc: 'Einer malt am Handy, alle raten laut.', ready: true, pts: true, def: 6,
@@ -63,6 +66,9 @@ PS.startTV = function () {
   var SECONDS = 25;          // Schätz-Duell: Zeit pro Frage
   var DRAW_SECONDS = 120;    // Mal-und-Rate: Zeit pro Zeichnung
   var VOTE_SECONDS = 20;     // Wer würde am ehesten: Zeit zum Abstimmen
+  var BLUFF_WRITE = 120;     // Bluff-Quiz: Zeit zum Schreiben
+  var BLUFF_VOTE = 45;       // Bluff-Quiz: Zeit zum Tippen auf die echte Antwort
+  var BLUFF_STEP = 2400;     // Bluff-Quiz: Abstand beim Aufdecken (ms)
   var room = PS.store.get('ps_tv_room');
   if (!room) { room = PS.randomCode(8); PS.store.set('ps_tv_room', room); }
   var base = window.location.href.split('?')[0].split('#')[0];
@@ -124,6 +130,7 @@ PS.startTV = function () {
   }
   function isMalen() { return game && game.mode === 'malen'; }
   function isWer() { return game && game.mode === 'werwuerde'; }
+  function isBluff() { return game && game.mode === 'bluff'; }
   function curRounds() { return state.roundsBy[state.mode]; }
 
   // ---------- Status an alle Handys ----------
@@ -161,6 +168,28 @@ PS.startTV = function () {
       }
       if (state.phase === 'w-reveal') { msg.reveal = game.reveal; }
     }
+    if (isBluff()) {
+      msg.round = game.idx + 1;
+      msg.total = game.questions.length;
+      var bq = game.questions[game.idx];
+      if (state.phase === 'b-write') {
+        msg.q = { text: bq.q };
+        msg.endsIn = Math.max(0, game.endAt - Date.now());
+        msg.answered = Object.keys(game.answers);
+      }
+      if (state.phase === 'b-vote') {
+        msg.q = { text: bq.q };
+        msg.endsIn = Math.max(0, game.endAt - Date.now());
+        msg.answered = Object.keys(game.votes);   // nur WER schon getippt hat
+        msg.options = [];
+        for (var bo = 0; bo < game.options.length; bo++) { msg.options.push(game.options[bo].t); }
+        msg.knows = game.knows;
+      }
+      if (state.phase === 'b-reveal') {
+        var rv = game.reveal;
+        msg.reveal = { done: rv.done, question: rv.question, answer: rv.done ? rv.answer : '', rows: rv.done ? rv.rows : [] };
+      }
+    }
     if (state.phase === 'lobby') { msg.abendSeq = abendSeq; }
     if (abend) {
       msg.abend = { seq: abend.seq, i: abend.i, len: abend.len, total: abend.total };
@@ -173,6 +202,7 @@ PS.startTV = function () {
 
   // Den Begriff bekommt nur das Handy des Zeichners
   function sendSecret() {
+    if (send && isBluff() && state.phase === 'b-vote') { sendBluffOwn(); return; }
     if (!send || !isMalen() || !game.drawerId) { return; }
     var to = T + '/p/' + game.drawerId;
     if (state.phase === 'm-choose') { send(to, { type: 'secret', turn: game.turn, options: game.options }); }
@@ -189,6 +219,7 @@ PS.startTV = function () {
   function startMode(id, n) {
     if (id === 'malen') { startMalen(n); return; }
     if (id === 'werwuerde') { startWer(); return; }
+    if (id === 'bluff') { startBluff(n); return; }
     for (var i = 0; i < order.length; i++) { players[order[i]].score = 0; }
     game = { mode: 'schaetzen', questions: shuffle(SCHAETZFRAGEN).slice(0, n), idx: 0, answers: {}, times: {}, endAt: 0, reveal: null };
     nextQuestion();
@@ -433,6 +464,161 @@ PS.startTV = function () {
     }, (delay + 2.0) * 1000);
   }
 
+  // ---------- Bluff-Quiz ----------
+  // answers: id → erfundener Text, votes: id → Nummer der Antwort, knows: wer die echte Antwort getroffen hat
+  var bluffTimer = null;
+  function stopBluffTimer() { clearTimeout(bluffTimer); bluffTimer = null; }
+
+  function startBluff(n) {
+    if (order.length < 3) { flash('Für das Bluff-Quiz braucht es mindestens 3 Spieler.'); return; }
+    for (var i = 0; i < order.length; i++) { players[order[i]].score = 0; }
+    game = { mode: 'bluff', questions: shuffle(BLUFFFRAGEN).slice(0, n), idx: 0, answers: {}, votes: {},
+             options: [], knows: [], endAt: 0, reveal: null };
+    bluffWrite();
+  }
+
+  function bluffWrite() {
+    stopBluffTimer();
+    if (game.idx >= game.questions.length) { goFinal(); return; }
+    game.answers = {}; game.votes = {}; game.options = []; game.knows = []; game.reveal = null;
+    game.endAt = Date.now() + BLUFF_WRITE * 1000;
+    state.phase = 'b-write';
+    startTick(function () { bluffCollect(true); });
+    update();
+  }
+
+  function onBluff(id, round, text) {
+    if (state.phase !== 'b-write' || !isBluff() || round !== game.idx + 1 || !players[id]) { return; }
+    text = String(text || '').replace(/\s+/g, ' ').replace(/^ | $/g, '').slice(0, 80);
+    if (!text) { return; }
+    if (!game.answers.hasOwnProperty(id)) { PS.sound.answer(); }
+    game.answers[id] = text;
+    if (Object.keys(game.answers).length >= order.length) { bluffCollect(false); }
+    else { update(); }
+  }
+
+  function isTruth(q, text) {
+    var list = [q.a].concat(q.alt || []);
+    for (var i = 0; i < list.length; i++) { if (PS.sameAnswer(text, list[i])) { return true; } }
+    return false;
+  }
+
+  // Schreibzeit vorbei: Bluffs einsammeln, gleiche zusammenlegen, echte Antwort dazumischen
+  function bluffCollect(timeUp) {
+    if (state.phase !== 'b-write') { return; }
+    stopTick();
+    var q = game.questions[game.idx], groups = [], i, k;
+    for (i = 0; i < order.length; i++) {
+      var id = order[i];
+      if (!game.answers.hasOwnProperty(id)) { continue; }
+      var t = game.answers[id];
+      if (isTruth(q, t)) { game.knows.push(id); continue; }
+      var g = null;
+      for (k = 0; k < groups.length; k++) { if (PS.sameAnswer(groups[k].t, t)) { g = groups[k]; } }
+      if (g) { g.authors.push(id); } else { groups.push({ t: t, authors: [id], real: false }); }
+    }
+    var noBluffs = !groups.length;
+    groups.push({ t: q.a, authors: [], real: true });
+    game.options = shuffle(groups);
+    game.votes = {};
+    if (timeUp) { PS.sound.gong(); }
+    // Keiner hat geblufft (oder alle kennen die Antwort): gleich auflösen
+    if (noBluffs || !bluffVoters().length) { state.phase = 'b-vote'; bluffReveal(false); return; }
+    game.endAt = Date.now() + BLUFF_VOTE * 1000;
+    state.phase = 'b-vote';
+    startTick(function () { bluffReveal(true); });
+    update();
+  }
+
+  // Wer die echte Antwort schon geschrieben hat, tippt nicht mehr mit
+  function bluffVoters() {
+    var v = [];
+    for (var i = 0; i < order.length; i++) { if (game.knows.indexOf(order[i]) < 0) { v.push(order[i]); } }
+    return v;
+  }
+
+  function ownOption(id) {
+    for (var i = 0; i < game.options.length; i++) { if (game.options[i].authors.indexOf(id) >= 0) { return i; } }
+    return -1;
+  }
+
+  // Jedes Handy erfährt nur, welche Antwort seine eigene ist
+  function sendBluffOwn() {
+    for (var i = 0; i < order.length; i++) {
+      send(T + '/p/' + order[i], { type: 'bown', round: game.idx + 1, own: ownOption(order[i]), knows: game.knows.indexOf(order[i]) >= 0 });
+    }
+  }
+
+  function onBluffVote(id, round, idx) {
+    if (state.phase !== 'b-vote' || !isBluff() || round !== game.idx + 1 || !players[id]) { return; }
+    if (game.knows.indexOf(id) >= 0 || !(idx >= 0 && idx < game.options.length)) { return; }
+    if (game.options[idx].authors.indexOf(id) >= 0) { return; }   // eigene Antwort geht nicht
+    if (!game.votes.hasOwnProperty(id)) { PS.sound.answer(); }
+    game.votes[id] = idx;   // Umentscheiden erlaubt, solange getippt wird
+    if (bluffAllVoted()) { bluffReveal(false); } else { update(); }
+  }
+  function bluffAllVoted() {
+    var v = bluffVoters();
+    for (var i = 0; i < v.length; i++) { if (!game.votes.hasOwnProperty(v[i])) { return false; } }
+    return true;
+  }
+
+  // Punkte: echte gefunden +2, je reingefallenem Mitspieler +1, echte Antwort selbst geschrieben +2
+  function bluffReveal(timeUp) {
+    if (state.phase !== 'b-vote') { return; }
+    stopTick();
+    var q = game.questions[game.idx], opts = [], i, j, id;
+    for (i = 0; i < game.options.length; i++) {
+      var o = game.options[i], voters = [];
+      for (id in game.votes) { if (game.votes.hasOwnProperty(id) && game.votes[id] === i && players[id]) { voters.push(id); } }
+      opts.push({ t: o.t, authors: o.authors.slice(), voters: voters, real: o.real });
+    }
+    var rows = [];
+    for (i = 0; i < order.length; i++) {
+      id = order[i];
+      var r = { id: id, pts: 0, fooled: 0, found: false, knows: game.knows.indexOf(id) >= 0,
+                wrote: game.answers.hasOwnProperty(id), voted: game.votes.hasOwnProperty(id) };
+      for (j = 0; j < opts.length; j++) {
+        if (opts[j].real && opts[j].voters.indexOf(id) >= 0) { r.found = true; }
+        if (!opts[j].real && opts[j].authors.indexOf(id) >= 0) { r.fooled += opts[j].voters.length; }
+      }
+      r.pts = (r.found ? 2 : 0) + r.fooled + (r.knows ? 2 : 0);
+      players[id].score += r.pts;
+      statAdd('bfool', id, r.fooled);
+      if (r.found || r.knows) { statAdd('btruth', id, 1); }
+      rows.push(r);
+    }
+    // Aufdeck-Reihenfolge: erst die Bluffs (wenig Stimmen zuerst), zum Schluss die echte Antwort
+    var seq = [], real = -1;
+    for (i = 0; i < opts.length; i++) { if (opts[i].real) { real = i; } else { seq.push(i); } }
+    seq.sort(function (a, b) { return opts[a].voters.length - opts[b].voters.length; });
+    seq.push(real);
+    game.reveal = { question: q.q, answer: q.a, options: opts, seq: seq, step: 0, done: false, rows: rows, knows: game.knows.slice() };
+    state.phase = 'b-reveal';
+    update();
+    var start = timeUp ? 1200 : 700;
+    bluffTimer = setTimeout(bluffStep, start);
+  }
+
+  function bluffStep() {
+    var r = game.reveal;
+    if (!r || r.done) { return; }
+    r.step++;
+    var o = r.options[r.seq[r.step - 1]];
+    if (r.step >= r.seq.length) { r.done = true; update(); PS.sound.fanfare(); return; }
+    render();
+    if (o.voters.length) { PS.sound.gong(); } else { PS.sound.join(); }
+    bluffTimer = setTimeout(bluffStep, BLUFF_STEP);
+  }
+
+  function bluffShowAll() {
+    stopBluffTimer();
+    var r = game.reveal;
+    r.step = r.seq.length; r.done = true;
+    update();
+    PS.sound.fanfare();
+  }
+
   // ---------- Spieleabend ----------
   function statAdd(key, id, v) {
     if (!abend || !id) { return; }
@@ -444,7 +630,7 @@ PS.startTV = function () {
     if (order.length < 2) { flash('Für den Spieleabend braucht es mindestens 2 Spieler.'); return; }
     abend = { seq: abendSeq.slice(), len: curRounds(), i: 0, total: {}, last: null, final: null,
               podium: 0, done: false, timers: [],
-              stats: { spts: {}, exact: {}, atime: {}, acount: {}, guessed: {}, drawn: {}, wins: {} } };
+              stats: { spts: {}, exact: {}, atime: {}, acount: {}, guessed: {}, drawn: {}, wins: {}, bfool: {}, btruth: {} } };
     for (var i = 0; i < order.length; i++) { abend.total[order[i]] = 0; players[order[i]].score = 0; }
     game = null;
     state.phase = 'a-intro';
@@ -459,6 +645,13 @@ PS.startTV = function () {
   function abendPlay() {
     if (order.length < 2) { flash('Für den Spieleabend braucht es mindestens 2 Spieler.'); return; }
     var id = abend.seq[abend.i];
+    // Bluff-Quiz braucht 3 Spieler – sonst wird es übersprungen
+    while (id === 'bluff' && order.length < 3) {
+      flash('Bluff-Quiz übersprungen – es braucht mindestens 3 Spieler.');
+      abend.i++;
+      if (abend.i >= abend.seq.length) { abendCeremony(); return; }
+      id = abend.seq[abend.i];
+    }
     startMode(id, abendRoundsFor(id));
   }
 
@@ -531,6 +724,8 @@ PS.startTV = function () {
     add('Schnellste Finger', best(avg, true, 0), function (v) { return 'Ø ' + PS.fmt(v) + ' s pro Schätzung'; });
     add('Bester Rater', best(st.guessed, false, 1), function (v) { return v + '× erraten'; });
     add('Bester Zeichner', best(st.drawn, false, 1), function (v) { return v + ' Zeichnungen erraten'; });
+    add('Bester Bluffer', best(st.bfool, false, 1), function (v) { return v + '× jemanden reingelegt'; });
+    add('Lügendetektor', best(st.btruth, false, 1), function (v) { return v + '× die echte Antwort gefunden'; });
     if (abend.seq.length > 1) { add('Meiste Spielsiege', best(st.wins, false, 1), function (v) { return v + (v === 1 ? ' Sieg' : ' Siege'); }); }
     return out;
   }
@@ -553,7 +748,7 @@ PS.startTV = function () {
 
   // ---------- Gemeinsam ----------
   function goFinal() {
-    stopTick();
+    stopTick(); stopBluffTimer();
     clearTimeout(suspenseTimer); suspense = false;
     if (abend && game) { abendStanding(); return; }
     state.phase = 'final';
@@ -573,6 +768,9 @@ PS.startTV = function () {
     else if (ph === 'w-intro') { werNext(); }
     else if (ph === 'w-vote') { werReveal(false); }
     else if (ph === 'w-reveal') { werNext(); }
+    else if (ph === 'b-write') { bluffCollect(false); }
+    else if (ph === 'b-vote') { bluffReveal(false); }
+    else if (ph === 'b-reveal') { if (game.reveal.done) { game.idx++; bluffWrite(); } else { bluffShowAll(); } }
     else if (ph === 'final') { game = null; state.phase = 'lobby'; update(); }
     else if (ph === 'a-intro') { abendPlay(); }
     else if (ph === 'a-standing') { if (abend.i < abend.seq.length) { abendPlay(); } else { abendCeremony(); } }
@@ -589,7 +787,7 @@ PS.startTV = function () {
   }
 
   function toLobby() {
-    stopTick(); clearTimeout(suspenseTimer); suspense = false;
+    stopTick(); stopBluffTimer(); clearTimeout(suspenseTimer); suspense = false;
     stopAbendTimers(); abend = null;
     game = null; state.phase = 'lobby'; update();
   }
@@ -693,7 +891,9 @@ PS.startTV = function () {
     var screen = (ph.indexOf('m-') === 0) ? 'malen' : ph;
     if (ph.indexOf('w-') === 0) { screen = 'w' + ph.slice(2); }   // w-vote → wvote
     if (ph.indexOf('a-') === 0) { screen = 'a' + ph.slice(2); }   // a-standing → astanding
-    var screens = ['lobby', 'question', 'reveal', 'final', 'malen', 'wintro', 'wvote', 'wreveal', 'aintro', 'astanding', 'afinal'];
+    if (ph.indexOf('b-') === 0) { screen = 'b' + ph.slice(2); }   // b-write → bwrite
+    var screens = ['lobby', 'question', 'reveal', 'final', 'malen', 'wintro', 'wvote', 'wreveal', 'aintro', 'astanding', 'afinal',
+                   'bwrite', 'bvote', 'breveal'];
     for (var i = 0; i < screens.length; i++) {
       $('tv-' + screens[i]).className = (screen === screens[i]) ? 'screen' : 'screen hidden';
     }
@@ -713,6 +913,9 @@ PS.startTV = function () {
     if (screen === 'malen') { renderMalen(); }
     if (ph === 'w-vote') { renderWerVote(); }
     if (ph === 'w-reveal') { renderWerReveal(); }
+    if (ph === 'b-write') { renderBluffWrite(); }
+    if (ph === 'b-vote') { renderBluffVote(); }
+    if (ph === 'b-reveal') { renderBluffReveal(); }
   }
 
   function tile(cls, attr, name, desc) {
@@ -804,6 +1007,8 @@ PS.startTV = function () {
       $('tv-settings').textContent = '';
     } else if (state.mode === 'abend') {
       $('tv-settings').textContent = '';
+    } else if (state.mode === 'bluff') {
+      $('tv-settings').textContent = PS.modeById('bluff').name + ': ' + n + ' Fragen · 2 Minuten zum Schreiben · ab 3 Spielern';
     } else if (state.mode === 'werwuerde') {
       $('tv-settings').textContent = 'Trinkspiel · endlos · ' + VOTE_SECONDS + ' Sekunden zum Abstimmen · ab 18';
     } else if (state.mode === 'malen') {
@@ -830,6 +1035,13 @@ PS.startTV = function () {
 
   function renderCountdown() {
     var left = Math.max(0, game.endAt - Date.now());
+    if (isBluff()) {
+      var w = state.phase === 'b-write', total = (w ? BLUFF_WRITE : BLUFF_VOTE) * 1000, pre = w ? 'tv-bw-' : 'tv-bv-';
+      var sec = Math.ceil(left / 1000);
+      $(pre + 'time').textContent = w && sec >= 60 ? Math.floor(sec / 60) + ':' + (sec % 60 < 10 ? '0' : '') + (sec % 60) : sec;
+      $(pre + 'bar').style.width = (left / total * 100) + '%';
+      return;
+    }
     if (isWer()) {
       $('tv-w-time').textContent = Math.ceil(left / 1000);
       $('tv-w-bar').style.width = (left / (VOTE_SECONDS * 1000) * 100) + '%';
@@ -855,6 +1067,7 @@ PS.startTV = function () {
       }
       if (ph === 'm-reveal') { t = game.reveal.winnerId ? 'ERRATEN!' : 'UPS!'; }
       if (ph === 'w-reveal') { t = 'PROST!'; }
+      if (ph === 'b-reveal' && game.reveal.done) { t = game.reveal.knows.length ? 'VOLLTREFFER!' : 'ERWISCHT!'; }
     }
     if (ph === 'a-standing') { t = 'ZACK!'; }
     if (ph === 'a-final' && abend && abend.done) { t = 'BOOM!'; }
@@ -986,6 +1199,92 @@ PS.startTV = function () {
     $('tv-wr-score').innerHTML = scoreHtml();
   }
 
+  // ---------- Darstellung Bluff-Quiz ----------
+  var LETTERS = 'ABCDEFGHIJ';
+  function bluffRound() { return 'Frage ' + (game.idx + 1) + ' von ' + game.questions.length; }
+  function doneChips(map, skip) {
+    var pl = playerList(), html = '';
+    for (var i = 0; i < pl.length; i++) {
+      if (skip && skip.indexOf(pl[i].id) >= 0) { continue; }
+      var done = map.hasOwnProperty(pl[i].id);
+      html += '<span class="chip' + (done ? ' done' : '') + '">' + av(pl[i]) + PS.esc(pl[i].name) + (done ? ' ✔' : '') + '</span>';
+    }
+    return html;
+  }
+  function avs(ids) {
+    var h = '';
+    for (var i = 0; i < ids.length; i++) { if (players[ids[i]]) { h += av(players[ids[i]], 'small'); } }
+    return h;
+  }
+
+  function renderBluffWrite() {
+    $('tv-bw-round').textContent = bluffRound();
+    $('tv-bw-text').textContent = game.questions[game.idx].q;
+    $('tv-bw-players').innerHTML = doneChips(game.answers);
+    renderCountdown();
+  }
+
+  function renderBluffVote() {
+    $('tv-bv-round').textContent = bluffRound();
+    $('tv-bv-text').textContent = game.questions[game.idx].q;
+    var html = '';
+    for (var i = 0; i < game.options.length; i++) {
+      html += '<div class="b-opt"><span class="b-let">' + LETTERS.charAt(i) + '</span><span class="b-txt">' + PS.esc(game.options[i].t) + '</span></div>';
+    }
+    $('tv-bv-opts').innerHTML = html;
+    $('tv-bv-players').innerHTML = doneChips(game.votes, game.knows);
+    $('tv-bv-knows').innerHTML = game.knows.length ? avs(game.knows) + ' ' + namesOf(game.knows) +
+      (game.knows.length > 1 ? ' kennen' : ' kennt') + ' die echte Antwort schon (+2) und ' + (game.knows.length > 1 ? 'tippen' : 'tippt') + ' nicht mit.' : '';
+    renderCountdown();
+  }
+
+  function renderBluffReveal() {
+    var r = game.reveal, html = '', shown = {}, i;
+    for (i = 0; i < r.step; i++) { shown[r.seq[i]] = true; }
+    $('tv-br-round').textContent = bluffRound();
+    $('tv-br-text').textContent = r.question;
+    for (i = 0; i < r.options.length; i++) {
+      var o = r.options[i], open = !!shown[i], info = '';
+      if (open && o.real) {
+        info = '<span class="b-tag b-real">ECHT!</span>' + (o.voters.length ? '<span class="b-who">gefunden: ' + avs(o.voters) + '</span>' :
+               '<span class="b-who">keiner hat’s gefunden</span>');
+      } else if (open) {
+        info = '<span class="b-tag">BLUFF</span><span class="b-who">von ' + avs(o.authors) + namesOf(o.authors) + '</span>' +
+               (o.voters.length ? '<span class="b-who b-fooled">reingefallen: ' + avs(o.voters) + '</span>' : '');
+      }
+      html += '<div class="b-opt' + (open ? (o.real ? ' real' : ' bluff') : '') + '"><span class="b-let">' + LETTERS.charAt(i) +
+              '</span><span class="b-txt">' + PS.esc(o.t) + '</span><span class="b-info">' + info + '</span></div>';
+    }
+    $('tv-br-opts').innerHTML = html;
+    $('tv-br-knows').innerHTML = r.knows.length ? avs(r.knows) + ' ' + namesOf(r.knows) + ' hatte' + (r.knows.length > 1 ? 'n' : '') +
+      ' die echte Antwort geschrieben: +2' : '';
+    $('tv-br-after').className = r.done ? '' : 'invisible';
+    if (r.done) {
+      // Eine Tabelle: Platz, Name, was in dieser Frage passiert ist, Punkte dieser Frage, Gesamt
+      var ph = '<div class="row b-head"><span class="r-name">Punktestand</span><span class="r-val">diese Frage</span>' +
+               '<span class="r-pts"></span><span class="r-tot">Gesamt</span></div>';
+      var rows = r.rows.slice(), sc = {};
+      for (i = 0; i < rows.length; i++) { sc[rows[i].id] = players[rows[i].id] ? players[rows[i].id].score : 0; }
+      rows.sort(function (a, b) { return sc[b.id] - sc[a.id]; });
+      for (i = 0; i < rows.length; i++) {
+        var x = rows[i], p = players[x.id], parts = [];
+        if (!p) { continue; }
+        if (x.knows) { parts.push('echte geschrieben'); }
+        if (x.found) { parts.push('echte gefunden'); }
+        if (x.voted && !x.found) { parts.push('reingefallen'); }
+        if (x.fooled) { parts.push(x.fooled + '× reingelegt'); }
+        if (!x.wrote) { parts.push('kein Bluff'); }
+        ph += '<div class="row' + (x.pts > 0 ? ' win' : '') + '"><span class="r-name">' + (i + 1) + '. ' + av(p, 'small') + PS.esc(p.name) +
+              '</span><span class="r-val">' + PS.esc(parts.join(', ')) + '</span><span class="r-pts">' + (x.pts ? '+' + x.pts : '') +
+              '</span><span class="r-tot">' + p.score + '</span></div>';
+      }
+      $('tv-br-results').innerHTML = ph;
+    }
+    var last = game.idx + 1 >= game.questions.length;
+    $('tv-br-next').textContent = !r.done ? 'Alles aufdecken' : (last ? (abend ? 'Zum Zwischenstand' : 'Zum Endstand') : 'Nächste Frage');
+    $('tv-br-end').className = (r.done && last) ? 'hidden' : '';
+  }
+
   // ---------- Darstellung Spieleabend ----------
   function abendLenText(id) {
     var m = PS.modeById(id), r = m.rounds[Math.min(abend.len, m.rounds.length - 1)];
@@ -1112,6 +1411,20 @@ PS.startTV = function () {
           if (game && game.times && game.times.hasOwnProperty(oldId)) { game.times[data.id] = game.times[oldId]; delete game.times[oldId]; }
           abendRename(oldId, data.id);
           if (isMalen() && game.drawerId === oldId) { game.drawerId = data.id; }
+          if (isBluff()) {
+            if (game.votes.hasOwnProperty(oldId)) { game.votes[data.id] = game.votes[oldId]; delete game.votes[oldId]; }
+            var kn = game.knows.indexOf(oldId);
+            if (kn >= 0) { game.knows[kn] = data.id; }
+            var olist = game.options.concat(game.reveal ? game.reveal.options : []);
+            for (var oi = 0; oi < olist.length; oi++) {
+              var aa = olist[oi].authors.indexOf(oldId); if (aa >= 0) { olist[oi].authors[aa] = data.id; }
+              if (olist[oi].voters) { var vv = olist[oi].voters.indexOf(oldId); if (vv >= 0) { olist[oi].voters[vv] = data.id; } }
+            }
+            if (game.reveal) {
+              for (var ri = 0; ri < game.reveal.rows.length; ri++) { if (game.reveal.rows[ri].id === oldId) { game.reveal.rows[ri].id = data.id; } }
+              var rk2 = game.reveal.knows.indexOf(oldId); if (rk2 >= 0) { game.reveal.knows[rk2] = data.id; }
+            }
+          }
           if (isWer() && game.votes) {
             if (game.votes.hasOwnProperty(oldId)) { game.votes[data.id] = game.votes[oldId]; delete game.votes[oldId]; }
             for (var vk in game.votes) { if (game.votes.hasOwnProperty(vk) && game.votes[vk] === oldId) { game.votes[vk] = data.id; } }
@@ -1130,6 +1443,10 @@ PS.startTV = function () {
       update();
     } else if (data.type === 'hello') {
       broadcast();   // neues Handy möchte wissen, welche Avatare schon vergeben sind
+    } else if (data.type === 'bluff') {
+      onBluff(data.id, data.round, data.text);
+    } else if (data.type === 'bvote') {
+      onBluffVote(data.id, data.round, data.idx);
     } else if (data.type === 'vote') {
       onVote(data.id, data.round, data.target);
     } else if (data.type === 'answer') {
@@ -1167,7 +1484,13 @@ PS.startTV = function () {
         delete game.votes[data.id];
         for (var vk2 in game.votes) { if (game.votes.hasOwnProperty(vk2) && game.votes[vk2] === data.id) { delete game.votes[vk2]; } }
       }
-      if (state.phase === 'w-vote' && order.length && Object.keys(game.votes).length >= order.length) { werReveal(false); }
+      if (isBluff()) {
+        delete game.answers[data.id]; delete game.votes[data.id];
+        var kx = game.knows.indexOf(data.id); if (kx >= 0) { game.knows.splice(kx, 1); }
+      }
+      if (state.phase === 'b-write' && order.length && Object.keys(game.answers).length >= order.length) { bluffCollect(false); }
+      else if (state.phase === 'b-vote' && order.length && bluffAllVoted()) { bluffReveal(false); }
+      else if (state.phase === 'w-vote' && order.length && Object.keys(game.votes).length >= order.length) { werReveal(false); }
       else if (state.phase === 'question' && game && Object.keys(game.answers).length >= order.length && order.length) { reveal(false); }
       else if (wasDrawer && state.phase === 'm-choose') { game.turn--; nextTurn(); }
       else if (wasDrawer && state.phase === 'm-draw') { endTurn(null, false); }

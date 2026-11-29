@@ -18,6 +18,7 @@ PS.startPhone = function (room) {
   var sentValue = null;
   var countdown = null;
   var vote = { round: 0, target: null };   // Wer würde: meine Stimme in dieser Frage
+  var bl = { round: 0, text: '', own: -1, knows: false, ownRound: 0, pick: -1, pickRound: 0, draft: '', draftRound: 0 };   // Bluff-Quiz
   var seenTv = false;
 
   // Mal-und-Rate
@@ -32,7 +33,7 @@ PS.startPhone = function (room) {
 
   function show(id) {
     var s = ['p-join', 'p-wait', 'p-question', 'p-reveal', 'p-final', 'p-mchoose', 'p-mdraw', 'p-mguess', 'p-mreveal',
-             'p-wintro', 'p-wvote', 'p-wreveal', 'p-aintro', 'p-astanding', 'p-afinal'];
+             'p-wintro', 'p-wvote', 'p-wreveal', 'p-aintro', 'p-astanding', 'p-afinal', 'p-bwrite', 'p-bvote', 'p-breveal'];
     for (var i = 0; i < s.length; i++) { $(s[i]).className = (s[i] === id) ? 'screen' : 'screen hidden'; }
     $('phone').className = (id === 'p-mdraw') ? 'phone drawing' : 'phone';
   }
@@ -101,9 +102,13 @@ PS.startPhone = function (room) {
     }
   }
 
-  function startCountdown(elId) {
+  // mmss = true: ab einer Minute als „1:45“ anzeigen (Bluff-Quiz)
+  function startCountdown(elId, mmss) {
     var end = Date.now() + (st.endsIn || 0);
-    var upd = function () { $(elId).textContent = Math.max(0, Math.ceil((end - Date.now()) / 1000)) + ' s'; };
+    var upd = function () {
+      var sec = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      $(elId).textContent = (mmss && sec >= 60) ? Math.floor(sec / 60) + ':' + (sec % 60 < 10 ? '0' : '') + (sec % 60) : sec + ' s';
+    };
     upd();
     countdown = setInterval(upd, 250);
   }
@@ -165,6 +170,9 @@ PS.startPhone = function (room) {
     if (ph === 'w-intro') { renderWerIntro(); }
     if (ph === 'w-vote') { renderWerVote(); }
     if (ph === 'w-reveal') { renderWerReveal(mine); }
+    if (ph === 'b-write') { renderBluffWrite(); }
+    if (ph === 'b-vote') { renderBluffVote(); }
+    if (ph === 'b-reveal') { renderBluffReveal(mine); }
     if (ph === 'a-intro') { renderAbendIntro(); }
     if (ph === 'a-standing') { renderAbendStanding(); }
     if (ph === 'a-final') { renderAbendFinal(); }
@@ -229,8 +237,8 @@ PS.startPhone = function (room) {
 
     $('p-start').textContent = st.kind === 'abend' ? 'Spieleabend starten' : mode.name + ' starten';
     $('p-start').onclick = function () { control('next'); };
-    $('p-start-hint').textContent = ((st.mode === 'malen' || st.mode === 'werwuerde' || st.mode === 'abend') && st.players.length < 2) ?
-      mode.name + ' braucht mindestens 2 Spieler.' : '';
+    var need = st.mode === 'bluff' ? 3 : ((st.mode === 'malen' || st.mode === 'werwuerde' || st.mode === 'abend') ? 2 : 1);
+    $('p-start-hint').textContent = st.players.length < need ? mode.name + ' braucht mindestens ' + need + ' Spieler.' : '';
   }
 
   // ---------- Mal-und-Rate ----------
@@ -478,6 +486,10 @@ PS.startPhone = function (room) {
       if (st && (st.phase === 'm-choose' || st.phase === 'm-draw') && amDrawer()) {
         if (st.phase === 'm-choose') { renderChoose(); } else { $('p-md-word').textContent = data.word || '…'; }
       }
+    } else if (data.type === 'bown') {
+      var changed = bl.ownRound !== data.round || bl.own !== data.own;
+      bl.ownRound = data.round; bl.own = data.own; bl.knows = data.knows;
+      if (changed && st && st.phase === 'b-vote') { renderBluffVote(); }
     } else if (data.type === 'needsync' && data.turn === mal.turn) {
       flush();
       tv({ type: 'drawsync', turn: mal.turn, seq: mal.seq, strokes: mal.strokes });
@@ -546,6 +558,106 @@ PS.startPhone = function (room) {
     $('p-wr-total').textContent = mine ? 'Strichliste: ' + mine.score + '× getrunken' : '';
     $('p-wr-host').className = isHost() ? '' : 'hidden';
     $('p-wr-end').className = isHost() ? 'secondary' : 'hidden';
+  }
+
+  // ---------- Bluff-Quiz ----------
+  function bluffLabel() { return 'Frage ' + st.round + ' von ' + st.total; }
+
+  function renderBluffWrite() {
+    show('p-bwrite');
+    $('p-bw-round').textContent = bluffLabel();
+    $('p-bw-text').textContent = st.q.text;
+    var done = (st.answered && st.answered.indexOf(myId) >= 0) || bl.round === st.round;
+    if (done) {
+      $('p-bw-form').className = 'hidden';
+      $('p-bw-sent').className = 'big-text';
+      $('p-bw-sent').innerHTML = (bl.round === st.round ? 'Deine Antwort: <b>' + PS.esc(bl.text) + '</b><br>' : 'Abgeschickt!<br>') +
+        '<span class="muted">Warte auf die anderen …</span>';
+    } else {
+      $('p-bw-form').className = '';
+      $('p-bw-sent').className = 'big-text hidden';
+      if (bl.draftRound !== st.round) { bl.draftRound = st.round; $('p-bw-input').value = ''; }
+    }
+    $('p-bw-end').className = isHost() ? 'secondary' : 'hidden';
+    startCountdown('p-bw-time', true);
+  }
+  function submitBluff() {
+    var t = $('p-bw-input').value.replace(/^\s+|\s+$/g, '');
+    if (!t || !st || st.phase !== 'b-write') { $('p-bw-input').focus(); return; }
+    bl.round = st.round; bl.text = t.slice(0, 80);
+    tv({ type: 'bluff', round: st.round, text: bl.text });
+    $('p-bw-input').value = '';
+    $('p-bw-input').blur();
+    render();
+  }
+
+  function renderBluffVote() {
+    show('p-bvote');
+    $('p-bv-round').textContent = bluffLabel();
+    $('p-bv-text').textContent = st.q.text;
+    if (bl.pickRound !== st.round) { bl.pickRound = st.round; bl.pick = -1; }
+    var mineKnown = bl.ownRound === st.round;
+    var knows = st.knows && st.knows.indexOf(myId) >= 0;
+    var h = '';
+    if (!knows) {
+      for (var i = 0; i < st.options.length; i++) {
+        var own = mineKnown && bl.own === i;
+        h += '<button class="b-opt-btn' + (bl.pick === i ? ' sel' : '') + (own ? ' own' : '') + '" data-i="' + i + '"><b>' +
+             'ABCDEFGHIJ'.charAt(i) + '</b>' + PS.esc(st.options[i]) + (own ? ' <small>(deine)</small>' : '') + '</button>';
+      }
+    }
+    $('p-bv-opts').innerHTML = h;
+    var bs = $('p-bv-opts').querySelectorAll('button');
+    for (var j = 0; j < bs.length; j++) {
+      bs[j].onclick = function () {
+        var i2 = parseInt(this.getAttribute('data-i'), 10);
+        if (bl.ownRound === st.round && bl.own === i2) { $('p-bv-info').textContent = 'Das ist deine eigene Antwort – such die echte!'; return; }
+        bl.pick = i2;
+        tv({ type: 'bvote', round: st.round, idx: i2 });
+        renderBluffVote();
+      };
+    }
+    var done = st.answered && st.answered.indexOf(myId) >= 0;
+    $('p-bv-info').innerHTML = knows ? '<span class="good">Du hast die echte Antwort geschrieben: +2!</span><br>Warte, bis die anderen getippt haben.' :
+      (bl.pick >= 0 ? 'Getippt: <b>' + 'ABCDEFGHIJ'.charAt(bl.pick) + '</b> – du kannst noch umentscheiden.' :
+      (done ? 'Du hast getippt.' : 'Welche ist die echte? Antippen!'));
+    $('p-bv-end').className = isHost() ? 'secondary' : 'hidden';
+    startCountdown('p-bv-time');
+  }
+
+  function renderBluffReveal(mine) {
+    show('p-breveal');
+    var r = st.reveal;
+    if (!r.done) {
+      $('p-br-answer').className = 'hidden';
+      $('p-br-answer').previousElementSibling.className = 'hidden';
+      $('p-br-mine').innerHTML = 'Schau auf den TV! 🥁';
+      $('p-br-total').textContent = '';
+      $('p-br-host').className = isHost() ? '' : 'hidden';
+      $('p-br-next').textContent = 'Alles aufdecken';
+      $('p-br-end').className = isHost() ? 'secondary' : 'hidden';
+      return;
+    }
+    $('p-br-answer').className = 'big-text b-p-answer';
+    $('p-br-answer').previousElementSibling.className = 'muted';
+    $('p-br-answer').textContent = r.answer;
+    var x = null;
+    for (var i = 0; i < r.rows.length; i++) { if (r.rows[i].id === myId) { x = r.rows[i]; } }
+    var t = [];
+    if (x) {
+      if (x.knows) { t.push('<span class="good">Echte Antwort selbst geschrieben: +2</span>'); }
+      if (x.found) { t.push('<span class="good">Echte Antwort gefunden: +2</span>'); }
+      else if (x.voted) { t.push('<span class="bad">Auf einen Bluff reingefallen!</span>'); }
+      if (x.fooled) { t.push('<span class="good">' + x.fooled + (x.fooled === 1 ? ' Mitspieler' : ' Mitspieler') + ' reingelegt: +' + x.fooled + '</span>'); }
+      else if (x.wrote && !x.knows) { t.push('<span class="muted">Auf deinen Bluff ist keiner reingefallen.</span>'); }
+      if (!x.wrote) { t.push('<span class="muted">Keine Antwort geschrieben.</span>'); }
+      if (!t.length) { t.push('<span class="muted">Diesmal keine Punkte.</span>'); }
+    }
+    $('p-br-mine').innerHTML = t.join('<br>');
+    $('p-br-total').textContent = mine ? 'Gesamt: ' + mine.score + ' Punkte' : '';
+    $('p-br-host').className = isHost() ? '' : 'hidden';
+    $('p-br-next').textContent = st.round >= st.total ? (st.abend ? 'Zum Zwischenstand' : 'Zum Endstand') : 'Nächste Frage';
+    $('p-br-end').className = (isHost() && st.round < st.total) ? 'secondary' : 'hidden';
   }
 
   // ---------- Spieleabend ----------
@@ -658,6 +770,9 @@ PS.startPhone = function (room) {
   $('p-q-btn').onclick = submitAnswer;
   $('p-q-input').onkeydown = function (e) { if (e.keyCode === 13) { submitAnswer(); } };
   $('p-r-next').onclick = function () { control('next'); };
+  $('p-bw-btn').onclick = submitBluff;
+  $('p-bw-input').onkeydown = function (e) { if (e.keyCode === 13) { submitBluff(); } };
+  $('p-br-next').onclick = function () { control('next'); };
   $('p-mr-next').onclick = function () { control('next'); };
   $('p-wi-go').onclick = function () { control('next'); };
   $('p-wr-next').onclick = function () { control('next'); };
@@ -672,7 +787,7 @@ PS.startPhone = function (room) {
     if (window.confirm('Abend jetzt beenden und zur Siegerehrung?')) { control('end'); }
   };
 
-  var endBtns = ['p-q-end', 'p-r-end', 'p-mc-end', 'p-md-end', 'p-mg-end', 'p-mr-end', 'p-wv-end', 'p-wr-end'];
+  var endBtns = ['p-q-end', 'p-r-end', 'p-mc-end', 'p-md-end', 'p-mg-end', 'p-mr-end', 'p-wv-end', 'p-wr-end', 'p-bw-end', 'p-bv-end', 'p-br-end'];
   for (var eb = 0; eb < endBtns.length; eb++) { $(endBtns[eb]).onclick = endGame; }
   function endGame() {
     if (window.confirm('Spiel jetzt beenden und Endstand zeigen?')) { control('end'); }

@@ -7,7 +7,7 @@ Partyspiel für den Samsung Smart TV: Der TV ist das Spielbrett, die Handys sind
 
 ## Spielmodi
 - Schätz-Duell ✔
-- Bluff-Quiz (geplant)
+- Bluff-Quiz ✔ (ab 3 Spielern; Extra lang nur im Einzelspiel)
 - Musik-Raten (geplant)
 - Mal-und-Rate ✔
 - Wer würde am ehesten …? (Trinkspiel, ab 18) ✔
@@ -19,6 +19,7 @@ Partyspiel für den Samsung Smart TV: Der TV ist das Spielbrett, die Handys sind
 - Neue Schätzfragen: `js/fragen-schaetzen.js`
 - Neue Malbegriffe: `js/begriffe-malen.js`
 - Neue „Wer würde“-Fragen: `js/fragen-werwuerde.js`
+- Neue Bluff-Fragen: `js/fragen-bluff.js`
 
 ## Quellen
 - Avatar-Grafiken: [Twemoji](https://github.com/jdecked/twemoji), © Twitter/X und weitere Mitwirkende, Lizenz [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)

@@ -111,6 +111,37 @@
     <div class="tv-actions center"><button data-act="next" class="big">Nächste Frage</button><button data-act="end">Spiel beenden</button></div>
   </div>
 
+  <!-- Bluff-Quiz -->
+  <div id="tv-bwrite" class="screen hidden">
+    <div id="tv-bw-round" class="round"></div>
+    <div id="tv-bw-text" class="question"></div>
+    <div class="b-hint">Schreibt am Handy eine erfundene Antwort, die echt klingt!<br><span class="muted">Wer die echte Antwort weiß und hinschreibt, bekommt +2.</span></div>
+    <div class="timer"><div id="tv-bw-bar" class="bar"></div></div>
+    <div id="tv-bw-time" class="time"></div>
+    <div id="tv-bw-players" class="chips center"></div>
+    <div class="tv-actions center"><button data-act="next">Weiter</button><button data-act="end">Spiel beenden</button></div>
+  </div>
+
+  <div id="tv-bvote" class="screen hidden">
+    <div id="tv-bv-round" class="round"></div>
+    <div id="tv-bv-text" class="question small"></div>
+    <div class="b-hint">Welche Antwort ist die echte? Tippt sie am Handy an!</div>
+    <div id="tv-bv-opts" class="b-opts"></div>
+    <div id="tv-bv-knows" class="b-knows"></div>
+    <div class="b-timerow"><div class="timer"><div id="tv-bv-bar" class="bar"></div></div><div id="tv-bv-time" class="time"></div></div>
+    <div id="tv-bv-players" class="chips center"></div>
+    <div class="tv-actions center"><button data-act="next">Auflösen</button><button data-act="end">Spiel beenden</button></div>
+  </div>
+
+  <div id="tv-breveal" class="screen hidden">
+    <div id="tv-br-round" class="round"></div>
+    <div id="tv-br-text" class="question small"></div>
+    <div id="tv-br-opts" class="b-opts"></div>
+    <div id="tv-br-knows" class="b-knows"></div>
+    <div id="tv-br-after" class="invisible"><div id="tv-br-results" class="table b-table"></div></div>
+    <div class="tv-actions center"><button id="tv-br-next" data-act="next" class="big">Nächste Frage</button><button id="tv-br-end" data-act="end">Spiel beenden</button></div>
+  </div>
+
   <div id="tv-final" class="screen hidden">
     <div class="round">Endstand</div>
     <div id="tv-f-winner" class="answer"></div>
@@ -305,6 +336,36 @@
     <p id="p-wr-total" class="muted"></p>
     <div id="p-wr-host" class="hidden"><button id="p-wr-next">Nächste Frage</button></div>
     <button id="p-wr-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <!-- Bluff-Quiz -->
+  <div id="p-bwrite" class="screen hidden">
+    <div class="p-row"><span id="p-bw-round" class="muted"></span><span id="p-bw-time" class="time-s"></span></div>
+    <p id="p-bw-text" class="big-text"></p>
+    <div id="p-bw-form">
+      <input id="p-bw-input" type="text" maxlength="80" placeholder="Deine erfundene Antwort" autocomplete="off" autocorrect="off">
+      <div class="muted">Klingt’s echt? Dann fallen die anderen drauf rein. Weißt du die echte Antwort, schreib sie hin: +2.</div>
+      <button id="p-bw-btn">Abschicken</button>
+    </div>
+    <p id="p-bw-sent" class="big-text hidden"></p>
+    <button id="p-bw-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <div id="p-bvote" class="screen hidden">
+    <div class="p-row"><span id="p-bv-round" class="muted"></span><span id="p-bv-time" class="time-s"></span></div>
+    <p id="p-bv-text" class="big-text"></p>
+    <div id="p-bv-opts"></div>
+    <p id="p-bv-info" class="muted"></p>
+    <button id="p-bv-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <div id="p-breveal" class="screen hidden">
+    <div class="muted">Echte Antwort</div>
+    <p id="p-br-answer" class="big-text b-p-answer"></p>
+    <p id="p-br-mine" class="big-text"></p>
+    <p id="p-br-total" class="muted"></p>
+    <div id="p-br-host" class="hidden"><button id="p-br-next">Nächste Frage</button></div>
+    <button id="p-br-end" class="secondary hidden">Spiel beenden</button>
   </div>
 
   <!-- Spieleabend -->

@@ -1,7 +1,7 @@
 /* ===================================================================
    Look „Comic-Knall“: Rasterpunkte, dicke schwarze Rahmen, harte Schatten.
    Hintergrundfarbe pro Spiel über die Body-Klasse th-…:
-   gelb = Menü & Schätz-Duell, blau = Mal-und-Rate, pink = Trinkspiel, orange = Spieleabend
+   gelb = Menü & Schätz-Duell, blau = Mal-und-Rate, pink = Trinkspiel, grün = Bluff-Quiz, orange = Spieleabend
    TV-Browser ist Chrome 63: kein conic-gradient, CSS-Variablen gehen.
    =================================================================== */
 * { box-sizing: border-box; }
@@ -13,6 +13,7 @@ body { --bg: #ffd21f; --ink: #111111; --red: #e8222f; --blue: #2f7bff; --green: 
 body.th-blau   { --bg: #59d4ff; --tint: #dff5ff; }
 body.th-pink   { --bg: #ff8fb8; --tint: #ffe1ec; }
 body.th-orange { --bg: #ff9a3c; --tint: #ffe6cc; }
+body.th-gruen  { --bg: #7fe08f; --tint: #e3fbe7; }
 /* Strahlenkranz oben rechts (nur TV) */
 body.tv-body::before { content: ''; position: fixed; right: -18vw; top: -18vw; width: 52vw; height: 52vw; z-index: -1;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'%3E%3Cpath fill='white' fill-opacity='0.35' d='M500 500L1500 500L1488 656ZM500 500L1440 842L1375 985ZM500 500L1266 1143L1156 1255ZM500 500L1000 1366L858 1434ZM500 500L674 1485L517 1500ZM500 500L326 1485L174 1446ZM500 500L0 1366L-129 1277ZM500 500L-266 1143L-357 1015ZM500 500L-440 842L-482 691ZM500 500L-500 500L-488 344ZM500 500L-440 158L-375 15ZM500 500L-266 -143L-156 -255ZM500 500L-0 -366L142 -434ZM500 500L326 -485L483 -500ZM500 500L674 -485L826 -446ZM500 500L1000 -366L1129 -277ZM500 500L1266 -143L1357 -15ZM500 500L1440 158L1482 309Z'/%3E%3C/svg%3E") no-repeat center / contain; }
@@ -383,3 +384,57 @@ button:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink)
 #tv-lobby button { white-space: nowrap; }
 #tv-lobby .tv button.big, #tv-lobby button.big { font-size: 1.6em; }
 #tv-lobby .hint { margin-top: 0.5em; }
+
+/* ================= Bluff-Quiz ================= */
+.b-hint { text-align: center; font-size: 1.3em; font-weight: 900; margin: 0.4em 0 0.6em; }
+.b-hint .muted { font-size: 0.8em; }
+.b-opts { max-width: 80vw; margin: 0 auto; }
+.b-opt { display: flex; align-items: center; background: #fff; border: 0.22vw solid var(--ink); box-shadow: 0.35vw 0.35vw 0 var(--ink);
+         margin: 0 0 0.55em; padding: 0.35em 0.8em; font-size: 1.35em; font-weight: 900; }
+.b-let { flex: 0 0 auto; display: inline-block; width: 1.6em; height: 1.6em; line-height: 1.65em; text-align: center; border-radius: 50%;
+         background: var(--ink); color: #fff; font-family: Bangers, Impact, sans-serif; margin-right: 0.7em; }
+.b-txt { flex: 1; min-width: 0; }
+.b-info { flex: 0 0 auto; margin-left: 0.6em; text-align: right; font-size: 0.8em; }
+.b-info .av { margin: 0 0 0 0.1em; }
+.b-opt.bluff { background: #ffe0e0; }
+.b-opt.bluff .b-txt { text-decoration: line-through; color: #555; }
+.b-opt.real { background: #c9f7d6; transform: rotate(-0.8deg); box-shadow: 0.6vw 0.6vw 0 var(--ink); }
+.b-opt.real .b-let { background: var(--green); }
+.b-tag { display: inline-block; font-family: Bangers, Impact, sans-serif; letter-spacing: 0.05em; background: var(--red); color: #fff;
+         padding: 0 0.5em; margin-right: 0.5em; transform: rotate(-3deg); }
+.b-tag.b-real { background: var(--green); }
+.b-who { display: inline-block; margin-left: 0.4em; font-weight: 800; }
+.b-fooled { color: var(--red); }
+.b-knows { text-align: center; font-weight: 900; font-size: 1.15em; margin: 0.2em 0; }
+.b-knows:empty { display: none; }
+.b-timerow { display: flex; align-items: center; max-width: 80vw; margin: 0.3em auto 0; }
+.b-timerow .timer { flex: 1; margin: 0; }
+.b-timerow .time { flex: 0 0 3em; font-size: 2.4em; margin: 0 0 0 0.3em; }
+#tv-bvote .chips.center { margin-top: 0.5em; }
+/* Kompakt, damit 6 Spieler und 7 Antworten auf einen Bildschirm passen */
+#tv-bvote .round, #tv-breveal .round { margin: 0; font-size: 1.5em; }
+#tv-bvote .question.small, #tv-breveal .question.small { margin: 0.15em auto 0.4em; padding: 0.25em 1em; }
+#tv-bvote .b-hint { margin: 0 0 0.4em; font-size: 1.1em; }
+#tv-bvote .b-opt { font-size: 1.2em; margin-bottom: 0.4em; padding: 0.2em 0.8em; }
+#tv-bvote .chips.center { margin-top: 0.3em; }
+#tv-bvote .chip { font-size: 1em; }
+#tv-bvote .tv-actions { margin-top: 0.5em; }
+#tv-breveal .b-opt { font-size: 1.05em; margin-bottom: 0.35em; padding: 0.15em 0.8em; }
+#tv-breveal .b-knows { font-size: 1em; }
+.b-table { max-width: 80vw; margin: 0.4em auto 0; }
+#tv-breveal .table .row { padding: 0.12em 0.8em; font-size: 1em; }
+#tv-breveal .r-name { flex: 0 0 13em; }
+#tv-breveal .r-val { flex: 1; text-align: left; color: #333; font-size: 0.9em; }
+#tv-breveal .r-pts { flex: 0 0 3em; text-align: right; }
+#tv-breveal .r-tot { flex: 0 0 4em; text-align: right; font-size: 1.15em; }
+#tv-breveal .b-head { background: var(--ink) !important; color: #fff; font-size: 0.85em !important; }
+#tv-breveal .b-head .r-val { color: #ccc; }
+#tv-breveal .tv-actions { margin-top: 0.5em; }
+.phone button.b-opt-btn { display: block; text-align: left; background: #fff; color: var(--ink); font-family: Nunito, Arial, sans-serif;
+  font-weight: 900; font-size: 18px; letter-spacing: 0; text-shadow: none; padding: 10px 12px; margin-top: 10px; }
+.phone button.b-opt-btn.sel { background: var(--blue); color: #fff; }
+.phone button.b-opt-btn.own { opacity: 0.5; border-style: dashed; box-shadow: none; }
+.phone button.b-opt-btn b { display: inline-block; width: 1.5em; }
+.b-p-answer { background: #c9f7d6; }
+/* Längenauswahl mit 4 Möglichkeiten (Extra lang) */
+.lens .len { width: auto; flex: 0 1 10em; }

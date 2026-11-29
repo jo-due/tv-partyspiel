@@ -129,10 +129,11 @@ PS.MAL_COLORS = ['#111111', '#e53935', '#1e66f5', '#2e9e44', '#fbc02d', '#fb8c00
 PS.MAL_BG = '#ffffff';
 
 /* Hintergrundfarbe je Spiel (Look „Comic-Knall“): gelb = Menü/Schätz-Duell, blau = Mal-und-Rate,
-   pink = Trinkspiel, orange = Spieleabend-Zwischenstand und Siegerehrung */
+   pink = Trinkspiel, grün = Bluff-Quiz, orange = Spieleabend-Zwischenstand und Siegerehrung */
 PS.themeFor = function (phase, mode) {
   phase = phase || '';
   if (phase.indexOf('a-') === 0) { return 'orange'; }
+  if (phase.indexOf('b-') === 0 || (phase === 'final' && mode === 'bluff')) { return 'gruen'; }
   if (phase.indexOf('m-') === 0 || (phase === 'final' && mode === 'malen')) { return 'blau'; }
   if (phase.indexOf('w-') === 0 || (phase === 'final' && mode === 'werwuerde')) { return 'pink'; }
   return 'gelb';
@@ -142,6 +143,37 @@ PS.setTheme = function (side, phase, mode) {
   if (document.body.className !== cls) { document.body.className = cls; }
   document.body.style.background = '';
 };
+/* ---------- Bluff-Quiz: Antworten vergleichen ----------
+   Groß/Klein, Leerzeichen, Satzzeichen und kleine Tippfehler zählen nicht. */
+PS.normText = function (s) {
+  s = String(s || '').toLowerCase();
+  s = s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+       .replace(/[áàâ]/g, 'a').replace(/[éèê]/g, 'e').replace(/[óòôō]/g, 'o').replace(/[úùû]/g, 'u').replace(/[íìî]/g, 'i');
+  return s.replace(/[^a-z0-9]/g, '');
+};
+PS.editDist = function (a, b) {
+  var prev = [], cur, i, j;
+  for (j = 0; j <= b.length; j++) { prev.push(j); }
+  for (i = 1; i <= a.length; i++) {
+    cur = [i];
+    for (j = 1; j <= b.length; j++) {
+      cur.push(Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1)));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+};
+// Erlaubte Tippfehler je nach Länge: kurze Wörter müssen genau stimmen (sonst wäre „Kopf“ = „Topf“)
+PS.sameAnswer = function (x, y) {
+  var a = PS.normText(x), b = PS.normText(y);
+  if (!a || !b) { return false; }
+  if (a === b) { return true; }
+  var n = Math.min(a.length, b.length);
+  var tol = n <= 5 ? 0 : (n <= 9 ? 1 : (n <= 15 ? 2 : 3));
+  if (Math.abs(a.length - b.length) > tol) { return false; }
+  return PS.editDist(a, b) <= tol;
+};
+
 PS.MAL_WIDTHS = [0.008, 0.022, 0.06];   // dünn, dick, Radierer (Anteil der Breite)
 
 PS.board = function (canvas) {
