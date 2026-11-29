@@ -5,15 +5,17 @@
     <div class="tv-cols">
       <div class="tv-left">
         <h1>TV-Partyspiel</h1>
+        <h2 id="tv-lobby-title" class="lobby-title"></h2>
         <div id="tv-modes" class="modes"></div>
         <h2>Spieler</h2>
         <div id="tv-players" class="chips"></div>
         <div class="tv-actions">
-          <button data-act="next" class="big">Spiel starten</button>
+          <button id="tv-start" data-act="next" class="big">Spiel starten</button>
+          <button id="tv-back" data-act="kind-back" class="hidden">← Zurück</button>
           <button data-act="full">Vollbild</button>
         </div>
         <div id="tv-settings" class="settings"></div>
-        <div class="hint">Spiel wählen mit ◀ ▶ auf der Fernbedienung oder am Handy des ersten Spielers (★), Start mit OK.</div>
+        <div id="tv-lobby-hint" class="hint"></div>
         <div id="tv-conn" class="hint warn"></div>
       </div>
       <div class="tv-right">
@@ -171,16 +173,27 @@
     <div id="p-me" class="p-me"></div>
     <p id="p-wait-text" class="big-text">Verbinde mit dem TV …</p>
     <div id="p-host" class="hidden">
-      <p class="muted">Du bist Spielleiter. Welches Spiel?</p>
-      <div id="p-modes" class="seg"></div>
-      <p class="muted">Wie lang soll die Runde sein?</p>
-      <div id="p-rounds" class="seg"></div>
-      <div id="p-abend" class="hidden">
-        <p class="muted">Welche Spiele, in welcher Reihenfolge? Antippen = dazu oder weg.</p>
-        <div id="p-abend-modes"></div>
+      <div id="p-kind">
+        <p class="muted">Du bist Spielleiter. Was wollt ihr spielen?</p>
+        <button id="p-kind-einzel" class="kind-btn">🎲 Einzelspiel<br><small>Ein Spiel aussuchen und los</small></button>
+        <button id="p-kind-abend" class="kind-btn">🏆 Spieleabend<br><small>Mehrere Spiele, ein Gesamtsieger</small></button>
       </div>
-      <button id="p-start">Spiel starten</button>
-      <div id="p-start-hint" class="warn"></div>
+      <div id="p-setup" class="hidden">
+        <p id="p-setup-title" class="p-setup-title"></p>
+        <div id="p-single">
+          <p class="muted">Welches Spiel?</p>
+          <div id="p-modes" class="seg"></div>
+        </div>
+        <div id="p-abend" class="hidden">
+          <p class="muted">Welche Spiele, in welcher Reihenfolge? Antippen = dazu oder weg.</p>
+          <div id="p-abend-modes"></div>
+        </div>
+        <p class="muted">Wie lang soll die Runde sein?</p>
+        <div id="p-rounds" class="seg"></div>
+        <button id="p-start">Spiel starten</button>
+        <div id="p-start-hint" class="warn"></div>
+        <button id="p-kind-back" class="secondary">← Zurück zur Spielart</button>
+      </div>
     </div>
     <p id="p-guest" class="muted hidden">Warte, bis der Spielleiter startet …</p>
   </div>

@@ -260,3 +260,14 @@ button:focus { outline: 4px solid #ffd166; }
 .p-sub { margin-top: 16px; }
 .p-stat { margin-top: 12px; font-size: 17px; }
 .p-stat b { color: #ffd166; }
+
+/* Menü: Spielart wählen */
+.lobby-title { margin: 0.2em 0 0.3em; color: #ffd166; }
+.mode.kind { width: calc(50% - 1em); padding: 1.4em 1.2em; }
+.mode.kind .mode-name { font-size: 1.8em; }
+.mode.off { opacity: 0.55; }
+.mode.focus { border-color: #ffd166; }
+.mode.go { background: #3a47c9; }
+.phone button.kind-btn { font-size: 24px; padding: 20px 14px; background: #2a3070; }
+.phone button.kind-btn small { display: block; font-size: 15px; color: #c9cbe0; margin-top: 4px; }
+.p-setup-title { font-size: 22px; font-weight: bold; color: #ffd166; margin: 6px 0 0; }

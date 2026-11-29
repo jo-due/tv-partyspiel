@@ -44,6 +44,12 @@ PS.modeById = function (id) {
   for (var i = 0; i < PS.MODES.length; i++) { if (PS.MODES[i].id === id) { return PS.MODES[i]; } }
   return PS.MODES[0];
 };
+// Einzelspiele (alles Fertige außer dem Spieleabend selbst)
+PS.singleModes = function () {
+  var r = [];
+  for (var i = 0; i < PS.MODES.length; i++) { if (PS.MODES[i].ready && PS.MODES[i].id !== 'abend') { r.push(PS.MODES[i]); } }
+  return r;
+};
 PS.readyModes = function () {
   var r = [];
   for (var i = 0; i < PS.MODES.length; i++) { if (PS.MODES[i].ready) { r.push(PS.MODES[i]); } }
@@ -69,7 +75,10 @@ PS.startTV = function () {
   var connected = false;
 
   var savedMode = PS.store.getLocal('ps_mode');
-  var state = { phase: 'lobby', mode: (savedMode && PS.modeById(savedMode).id === savedMode && PS.modeById(savedMode).ready) ? savedMode : 'schaetzen', roundsBy: {} };
+  var okSingle = savedMode && savedMode !== 'abend' && PS.modeById(savedMode).id === savedMode && PS.modeById(savedMode).ready;
+  // kind: null = Spielart noch nicht gewählt, 'einzel' oder 'abend' (wird bei jedem Start neu gefragt)
+  var state = { phase: 'lobby', kind: null, kindSel: 'einzel', cursor: 0,
+                mode: okSingle ? savedMode : 'schaetzen', single: okSingle ? savedMode : 'schaetzen', roundsBy: {} };
   for (var mi = 0; mi < PS.MODES.length; mi++) { if (PS.MODES[mi].ready) { state.roundsBy[PS.MODES[mi].id] = PS.MODES[mi].def; } }
   var game = null;
   var tick = null;
@@ -123,7 +132,7 @@ PS.startTV = function () {
     if (suspense) { return; }   // Ergebnis erst nach dem Trommelwirbel verraten
     var msg = {
       type: 'state', phase: state.phase, mode: game ? game.mode : state.mode, hostId: hostId(),
-      players: playerList(), rounds: curRounds()
+      players: playerList(), rounds: curRounds(), kind: state.kind
     };
     if (game && game.mode === 'schaetzen') {
       msg.round = game.idx + 1;
@@ -555,7 +564,7 @@ PS.startTV = function () {
   function advance() {
     if (suspense) { return; }
     var ph = state.phase;
-    if (ph === 'lobby') { startGame(); }
+    if (ph === 'lobby') { if (state.kind) { startGame(); } else { setKind(state.kindSel); } }
     else if (ph === 'question') { reveal(false); }
     else if (ph === 'reveal') { game.idx++; nextQuestion(); }
     else if (ph === 'm-choose') { chooseWord(-1); }        // Zufallsbegriff
@@ -587,15 +596,64 @@ PS.startTV = function () {
 
   function setMode(id) {
     var m = PS.modeById(id);
-    if (state.phase !== 'lobby' || m.id !== id || !m.ready) { return; }
+    if (state.phase !== 'lobby' || state.kind !== 'einzel' || m.id !== id || !m.ready || id === 'abend') { return; }
     state.mode = id;
+    state.single = id;
     PS.store.setLocal('ps_mode', id);
     update();
   }
+
+  // Spielart wählen: 'einzel', 'abend' oder null (zurück zur Auswahl)
+  function setKind(k) {
+    if (state.phase !== 'lobby') { return; }
+    if (k !== 'einzel' && k !== 'abend') { k = null; }
+    if (k) { state.kindSel = k; }
+    state.kind = k;
+    state.cursor = 0;
+    if (k === 'abend') { state.mode = 'abend'; }
+    else { state.mode = state.single; }
+    update();
+  }
+
+  // Spieleabend: Spiel dazu (hinten anhängen) oder weg; mindestens eins bleibt
+  function toggleAbend(id) {
+    var next = abendSeq.slice(), k = next.indexOf(id);
+    if (k >= 0) { if (next.length < 2) { flash('Mindestens ein Spiel muss dabei sein.'); return; } next.splice(k, 1); }
+    else { next.push(id); }
+    abendSeq = PS.cleanSeq(next);
+    PS.store.setLocal('ps_abend_seq', abendSeq.join(','));
+    update();
+  }
+  function cycleRounds() {
+    var opts = PS.modeById(state.mode).rounds, i = 0;
+    for (var k = 0; k < opts.length; k++) { if (opts[k].n === curRounds()) { i = k; } }
+    state.roundsBy[state.mode] = opts[(i + 1) % opts.length].n;
+    update();
+  }
+
+  // Fernbedienung ◀ ▶ im Menü
   function stepMode(dir) {
-    var r = PS.readyModes(), i = 0;
+    if (!state.kind) { state.kindSel = state.kindSel === 'einzel' ? 'abend' : 'einzel'; render(); return; }
+    if (state.kind === 'abend') {
+      var n = PS.abendModes().length + 2;   // Spiele + Länge + Start
+      state.cursor = (state.cursor + dir + n) % n;
+      render();
+      return;
+    }
+    var r = PS.singleModes(), i = 0;
     for (var k = 0; k < r.length; k++) { if (r[k].id === state.mode) { i = k; } }
     setMode(r[(i + dir + r.length) % r.length].id);
+  }
+
+  // Fernbedienung OK im Menü
+  function lobbyOk() {
+    if (!state.kind) { setKind(state.kindSel); return; }
+    if (state.kind === 'abend') {
+      var am = PS.abendModes();
+      if (state.cursor < am.length) { toggleAbend(am[state.cursor].id); return; }
+      if (state.cursor === am.length) { cycleRounds(); return; }
+    }
+    startGame();
   }
 
   function startTick(onTimeUp) {
@@ -649,18 +707,55 @@ PS.startTV = function () {
     if (ph === 'w-reveal') { renderWerReveal(); }
   }
 
+  function tile(cls, attr, name, desc) {
+    return '<div class="mode' + cls + '" ' + attr + '><div class="mode-name">' + name + '</div><div class="mode-desc">' + desc + '</div></div>';
+  }
+
   function renderLobby() {
-    var html = '';
-    for (var i = 0; i < PS.MODES.length; i++) {
-      var m = PS.MODES[i];
-      html += '<div class="mode' + (m.id === state.mode ? ' selected' : '') + (m.ready ? '' : ' soon') + '" data-mode="' + m.id + '">' +
-              '<div class="mode-name">' + PS.esc(m.short || m.name) + '</div>' +
-              '<div class="mode-desc">' + (m.ready ? PS.esc(m.desc) : 'kommt bald') + '</div></div>';
+    var html = '', i, kind = state.kind;
+    if (!kind) {
+      $('tv-lobby-title').textContent = 'Was wollt ihr spielen?';
+      html += tile(' kind' + (state.kindSel === 'einzel' ? ' selected' : ''), 'data-kind="einzel"', '🎲 Einzelspiel', 'Ein Spiel aussuchen und los.');
+      html += tile(' kind' + (state.kindSel === 'abend' ? ' selected' : ''), 'data-kind="abend"', '🏆 Spieleabend',
+                   'Mehrere Spiele hintereinander, Platzpunkte, Siegerehrung.');
+      $('tv-start').textContent = 'Weiter';
+      $('tv-lobby-hint').textContent = 'Wählen mit ◀ ▶ auf der Fernbedienung oder am Handy des Spielleiters (★), weiter mit OK.';
+    } else if (kind === 'einzel') {
+      $('tv-lobby-title').textContent = 'Einzelspiel';
+      for (i = 0; i < PS.MODES.length; i++) {
+        var m = PS.MODES[i];
+        if (m.id === 'abend') { continue; }
+        html += tile((m.id === state.mode ? ' selected' : '') + (m.ready ? '' : ' soon'), 'data-mode="' + m.id + '"',
+                     PS.esc(m.short || m.name), m.ready ? PS.esc(m.desc) : 'kommt bald');
+      }
+      $('tv-start').textContent = 'Spiel starten';
+      $('tv-lobby-hint').textContent = 'Spiel wählen mit ◀ ▶ oder am Handy des Spielleiters (★), Start mit OK, Zurück = Spielart wechseln.';
+    } else {
+      $('tv-lobby-title').textContent = 'Spieleabend';
+      var am = PS.abendModes();
+      for (i = 0; i < am.length; i++) {
+        var pos = abendSeq.indexOf(am[i].id);
+        html += tile((pos >= 0 ? ' selected' : ' off') + (state.cursor === i ? ' focus' : ''), 'data-pick="' + am[i].id + '"',
+                     (pos >= 0 ? (pos + 1) + '. ' : '') + PS.esc(am[i].short || am[i].name), pos >= 0 ? 'dabei' : 'nicht dabei');
+      }
+      html += tile(' len' + (state.cursor === am.length ? ' focus' : ''), 'data-len="1"',
+                   'Länge: ' + PS.modeById('abend').rounds[curRounds()].l, 'gilt für alle Spiele');
+      html += tile(' go' + (state.cursor === am.length + 1 ? ' focus' : ''), 'data-go="1"', '▶ Los geht’s', 'Spieleabend starten');
+      $('tv-start').textContent = 'Spieleabend starten';
+      $('tv-lobby-hint').textContent = '◀ ▶ wählen, OK = Spiel dazu/weg bzw. Länge ändern. Reihenfolge = Reihenfolge des Antippens. Zurück = Spielart wechseln.';
     }
     $('tv-modes').innerHTML = html;
+    $('tv-back').className = kind ? '' : 'hidden';
     var tiles = $('tv-modes').querySelectorAll('.mode');
     for (var t = 0; t < tiles.length; t++) {
-      tiles[t].onclick = function () { setMode(this.getAttribute('data-mode')); };
+      tiles[t].onclick = function () {
+        var a = this.getAttribute.bind(this);
+        if (a('data-kind')) { setKind(a('data-kind')); }
+        else if (a('data-mode')) { setMode(a('data-mode')); }
+        else if (a('data-pick')) { toggleAbend(a('data-pick')); }
+        else if (a('data-len')) { cycleRounds(); }
+        else if (a('data-go')) { startGame(); }
+      };
     }
 
     var pl = playerList();
@@ -675,7 +770,9 @@ PS.startTV = function () {
     }
     $('tv-conn').textContent = connected ? '' : 'Verbinde mit dem Server …';
     var n = curRounds();
-    if (state.mode === 'abend') {
+    if (!state.kind) {
+      $('tv-settings').textContent = '';
+    } else if (state.mode === 'abend') {
       var names = [];
       for (var s = 0; s < abendSeq.length; s++) { names.push(PS.modeById(abendSeq[s]).name); }
       $('tv-settings').textContent = 'Spieleabend: ' + names.join(' → ') + ' · ' + PS.modeById('abend').rounds[n].l;
@@ -1001,6 +1098,7 @@ PS.startTV = function () {
       if (data.action === 'lobby') { toLobby(); }
       if (data.action === 'end') { endGame(); }
       if (data.action === 'mode') { setMode(data.n); }
+      if (data.action === 'kind') { setKind(data.n); }
       if (data.action === 'abendseq' && state.phase === 'lobby' && data.n && data.n.length) {
         abendSeq = PS.cleanSeq(data.n);
         PS.store.setLocal('ps_abend_seq', abendSeq.join(','));
@@ -1030,10 +1128,14 @@ PS.startTV = function () {
 
   // Fernbedienung: OK = weiter, Zurück = Menü, ◀ ▶ = Spielmodus wählen
   document.addEventListener('keydown', function (e) {
-    if (state.phase === 'lobby' && (e.keyCode === 37 || e.keyCode === 39)) { stepMode(e.keyCode === 39 ? 1 : -1); return; }
+    if (state.phase === 'lobby' && (e.keyCode === 37 || e.keyCode === 39)) { e.preventDefault(); stepMode(e.keyCode === 39 ? 1 : -1); return; }
+    if (e.keyCode === 10009 || e.keyCode === 8) {
+      if (state.phase !== 'lobby') { e.preventDefault(); toLobby(); }
+      else if (state.kind) { e.preventDefault(); setKind(null); }   // Menü: zurück zur Spielart
+      return;
+    }
     if (e.target && e.target.tagName === 'BUTTON') { return; } // Klick erledigt das schon
-    if (e.keyCode === 13) { e.preventDefault(); advance(); }
-    if (e.keyCode === 10009 || e.keyCode === 8) { if (state.phase !== 'lobby') { e.preventDefault(); toLobby(); } }
+    if (e.keyCode === 13) { e.preventDefault(); if (state.phase === 'lobby') { lobbyOk(); } else { advance(); } }
   });
 
   var btns = document.querySelectorAll('[data-act]');
@@ -1043,6 +1145,7 @@ PS.startTV = function () {
       if (act === 'mute') { this.blur(); } // sonst würde OK danach den Ton umschalten
       if (act === 'next') { advance(); }
       if (act === 'lobby') { toLobby(); }
+      if (act === 'kind-back') { this.blur(); setKind(null); }
       if (act === 'end') { endGame(); }
       if (act === 'mute') { PS.sound.toggle(); renderMute(); }
       if (act === 'full') {

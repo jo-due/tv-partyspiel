@@ -188,14 +188,23 @@ PS.startPhone = function (room) {
     var names = [];
     for (var i = 0; i < st.players.length; i++) { names.push(st.players[i].name); }
     var mode = PS.modeById(st.mode);
+    var guestInfo = !st.kind ? 'Der Spielleiter wählt die Spielart …' :
+      (st.kind === 'abend' ? 'Spielart: Spieleabend' : 'Spiel: ' + mode.name);
     $('p-wait-text').innerHTML = 'Du bist dabei, <b>' + PS.esc(myName) + '</b>!<br><span class="muted">Mitspieler: ' +
-      PS.esc(names.join(', ')) + '</span>' + (isHost() ? '' : '<br><span class="muted">Spiel: ' + PS.esc(mode.name) + '</span>');
+      PS.esc(names.join(', ')) + '</span>' + (isHost() ? '' : '<br><span class="muted">' + PS.esc(guestInfo) + '</span>');
     $('p-host').className = isHost() ? '' : 'hidden';
     $('p-me').innerHTML = mine ? PS.avatarHtml(mine.avatar, mine.name) : '';
     $('p-guest').className = isHost() ? 'muted hidden' : 'muted';
     if (!isHost()) { return; }
 
-    var rm = PS.readyModes(), h = '';
+    // Schritt 1: Spielart
+    $('p-kind').className = st.kind ? 'hidden' : '';
+    $('p-setup').className = st.kind ? '' : 'hidden';
+    if (!st.kind) { return; }
+    $('p-setup-title').textContent = st.kind === 'abend' ? '🏆 Spieleabend' : '🎲 Einzelspiel';
+    $('p-single').className = st.kind === 'einzel' ? '' : 'hidden';
+
+    var rm = PS.singleModes(), h = '';
     for (var m = 0; m < rm.length; m++) {
       h += '<button data-mode="' + rm[m].id + '"' + (rm[m].id === st.mode ? ' class="sel"' : '') + '>' + PS.esc(rm[m].short || rm[m].name) + '</button>';
     }
@@ -217,7 +226,7 @@ PS.startPhone = function (room) {
 
     renderAbendPicker();
 
-    $('p-start').textContent = mode.name + ' starten';
+    $('p-start').textContent = st.kind === 'abend' ? 'Spieleabend starten' : mode.name + ' starten';
     $('p-start').onclick = function () { control('next'); };
     $('p-start-hint').textContent = ((st.mode === 'malen' || st.mode === 'werwuerde' || st.mode === 'abend') && st.players.length < 2) ?
       mode.name + ' braucht mindestens 2 Spieler.' : '';
@@ -653,6 +662,9 @@ PS.startPhone = function (room) {
   $('p-wr-next').onclick = function () { control('next'); };
   $('p-f-lobby').onclick = function () { control('next'); };
   $('p-ai-go').onclick = function () { control('next'); };
+  $('p-kind-einzel').onclick = function () { control('kind', 'einzel'); };
+  $('p-kind-abend').onclick = function () { control('kind', 'abend'); };
+  $('p-kind-back').onclick = function () { control('kind', null); };
   $('p-as-next').onclick = function () { control('next'); };
   $('p-af-lobby').onclick = function () { control('next'); };
   $('p-as-end').onclick = function () {
