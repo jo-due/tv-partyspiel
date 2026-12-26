@@ -58,6 +58,18 @@ var BLUFFFRAGEN = [
   { q: 'Was ist ein „Kujon“?', a: 'Ein Schuft' },
   { q: 'Was ist ein „Palimpsest“?', a: 'Ein abgekratztes und neu beschriebenes Pergament' },
   { q: 'Was sind „Kaldaunen“?', a: 'Kutteln, essbare Innereien vom Rind' },
+  // frech
+  { q: 'Was bedeutet „kallipygisch“?', a: 'Mit einem schönen Hintern' },
+  { q: 'Was ist „Steatopygie“?', a: 'Ein auffällig fettreiches, großes Gesäß' },
+  { q: 'Was ist ein „Hahnrei“?', a: 'Ein betrogener Ehemann' },
+  { q: 'Was ist ein „Kebsweib“?', a: 'Eine Nebenfrau, Konkubine' },
+  { q: 'Was ist eine „Buhlschaft“?', a: 'Eine Liebschaft' },
+  { q: 'Was ist ein „Merkin“?', a: 'Eine Perücke für die Schamhaare' },
+  { q: 'Was ist eine „Schamkapsel“?', a: 'Ein auffälliger Stoffbeutel vorn an der Männerhose (Renaissance)' },
+  { q: 'Was ist „Philematologie“?', a: 'Die Wissenschaft vom Küssen' },
+  { q: 'Was bedeutet „ithyphallisch“?', a: 'Mit erigiertem Glied dargestellt' },
+  { q: 'Was bedeutet „fensterln“?', a: 'Nachts heimlich durchs Fenster zur Liebsten steigen' },
+  { q: 'Was ist eine „Kokotte“?', a: 'Eine elegante Halbwelt-Dame, Edelprostituierte' },
 
   // ---------- Verrückte Fakten ----------
   { q: 'Das Nationaltier von Schottland ist das ___.', a: 'Einhorn' },
