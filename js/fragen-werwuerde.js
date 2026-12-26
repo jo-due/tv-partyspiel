@@ -82,5 +82,7 @@ var WERWUERDE = [
   'den eigenen Furz riechen und dabei stolz sein?',
   'sich nackt im Spiegel selbst zuzwinkern?',
   'sich am Morgen danach mit falschem Namen verabschieden?',
-  'beim ersten Date einen Dreier vorschlagen?'
+  'beim ersten Date einen Dreier vorschlagen?',
+  'sich mit seinem dritten Bein zudecken?',
+  'seine sexuellen Fähigkeiten überschätzen?'
 ];
