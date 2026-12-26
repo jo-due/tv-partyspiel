@@ -1,0 +1,92 @@
+/* Fragen für „Wie gut kennst du …?“.
+   d = so liest es die Hauptperson am Handy (du), n = so lesen es alle anderen ({n} wird zum Namen),
+   o = genau 4 Antworten zum Antippen.
+   Neue Fragen einfach in die Liste schreiben – jede Frage nur einmal. */
+var KENNSTFRAGEN = [
+  // Alltag
+  { d: 'Was machst du morgens als Erstes?', n: 'Was macht {n} morgens als Erstes?', o: ['Snooze drücken', 'Aufs Handy schauen', 'Kaffee oder Tee machen', 'Direkt ins Bad'] },
+  { d: 'Wie oft drückst du morgens auf Snooze?', n: 'Wie oft drückt {n} morgens auf Snooze?', o: ['Nie', '1-mal', '2- bis 3-mal', 'Bis es peinlich wird'] },
+  { d: 'Wo ist dein Handy nachts?', n: 'Wo ist das Handy von {n} nachts?', o: ['Im Bett', 'Auf dem Nachttisch', 'In einem anderen Raum', 'Irgendwo – es wird morgens gesucht'] },
+  { d: 'Wie pünktlich bist du?', n: 'Wie pünktlich ist {n}?', o: ['Immer zu früh', 'Auf die Minute', 'Fünf Minuten zu spät', '„Bin gleich da!“ – noch unter der Dusche'] },
+  { d: 'Welche Hausarbeit hasst du am meisten?', n: 'Welche Hausarbeit hasst {n} am meisten?', o: ['Bad putzen', 'Bügeln', 'Spülmaschine ausräumen', 'Staubsaugen'] },
+  { d: 'Was passiert mit deiner getragenen, aber noch sauberen Kleidung?', n: 'Was passiert bei {n} mit getragener, aber noch sauberer Kleidung?', o: ['Zurück in den Schrank', 'Auf den Klamottenstuhl', 'Ab in die Wäsche', 'Auf den Boden'] },
+  { d: 'Wie viele ungelesene E-Mails hast du ungefähr?', n: 'Wie viele ungelesene E-Mails hat {n} ungefähr?', o: ['Keine einzige', 'Unter 50', '50 bis 1000', 'Über 1000 – längst aufgegeben'] },
+  { d: 'Bei wie viel Prozent Akku wirst du nervös?', n: 'Bei wie viel Prozent Akku wird {n} nervös?', o: ['Unter 50 %', 'Unter 20 %', 'Unter 5 %', 'Nie – aus ist aus'] },
+  { d: 'Wie lange brauchst du im Bad, bevor es losgeht?', n: 'Wie lange braucht {n} im Bad, bevor es losgeht?', o: ['5 Minuten', '15 Minuten', '30 Minuten', 'Länger, als alle zugeben würden'] },
+  { d: 'Wo singst du am ehesten laut mit?', n: 'Wo singt {n} am ehesten laut mit?', o: ['Unter der Dusche', 'Im Auto', 'Überall, leider', 'Nie, höchstens heimlich'] },
+  { d: 'Das Telefon klingelt, unbekannte Nummer. Was machst du?', n: 'Das Telefon klingelt, unbekannte Nummer. Was macht {n}?', o: ['Rangehen', 'Klingeln lassen und die Nummer googeln', 'Wegdrücken', 'Jemand anderen rangehen lassen'] },
+  { d: 'Wie antwortest du auf Nachrichten?', n: 'Wie antwortet {n} auf Nachrichten?', o: ['Sofort', 'Nach ein paar Stunden', 'Im Kopf – aber nie wirklich', 'Mit ewig langen Sprachnachrichten'] },
+  { d: 'Wie ordentlich ist dein Auto oder deine Tasche?', n: 'Wie ordentlich ist das Auto oder die Tasche von {n}?', o: ['Wie neu', 'Geht so', 'Man könnte darin überwintern', 'Bitte nicht reinschauen'] },
+  { d: 'Was machst du an einem freien Regensonntag?', n: 'Was macht {n} an einem freien Regensonntag?', o: ['Serien schauen', 'Endlich mal aufräumen', 'Trotzdem raus', 'Schlafen'] },
+
+  // Essen und Trinken
+  { d: 'Was bestellst du beim Imbiss?', n: 'Was bestellt {n} beim Imbiss?', o: ['Döner', 'Currywurst mit Pommes', 'Pizza', 'Salat (ehrlich!)'] },
+  { d: 'Ananas auf Pizza?', n: 'Was sagt {n} zu Ananas auf Pizza?', o: ['Immer her damit', 'Kann man mal machen', 'Lieber hungern', 'Ein Grund, die Freundschaft zu kündigen'] },
+  { d: 'Welcher nächtliche Snack erwischt dich am Kühlschrank?', n: 'Bei welchem nächtlichen Snack erwischt man {n} am Kühlschrank?', o: ['Käse', 'Schokolade', 'Reste vom Abendessen', 'Wurst direkt aus der Packung'] },
+  { d: 'Jemand will von deinen Pommes probieren. Was machst du?', n: 'Jemand will von den Pommes probieren. Was macht {n}?', o: ['Gerne teilen', 'Genau eine abgeben', 'Den Teller wegziehen', 'Lächeln und innerlich kochen'] },
+  { d: 'Was ist dein Partygetränk?', n: 'Was ist das Partygetränk von {n}?', o: ['Bier', 'Wein oder Sekt', 'Longdrinks und Cocktails', 'Etwas ohne Alkohol'] },
+  { d: 'Wie scharf isst du?', n: 'Wie scharf isst {n}?', o: ['Pfeffer ist schon grenzwertig', 'Angenehm scharf', 'Es muss brennen', 'Tut nur so mutig und weint dann'] },
+  { d: 'Wie kochst du?', n: 'Wie kocht {n}?', o: ['Genau nach Rezept', 'Frei Schnauze', 'Nudeln mit Pesto, immer', 'Liefern lassen zählt auch'] },
+  { d: 'Der Joghurt ist seit einer Woche abgelaufen. Und jetzt?', n: 'Der Joghurt ist seit einer Woche abgelaufen. Was macht {n}?', o: ['Essen, ohne nachzudenken', 'Erst riechen, dann essen', 'Sofort wegwerfen', 'Jemand anderen probieren lassen'] },
+  { d: 'Süß oder salzig zum Filmabend?', n: 'Was braucht {n} zum Filmabend?', o: ['Chips', 'Süßes Popcorn', 'Schokolade', 'Alles gleichzeitig'] },
+  { d: 'Auf was könntest du am schwersten verzichten?', n: 'Auf was könnte {n} am schwersten verzichten?', o: ['Käse', 'Schokolade', 'Fleisch', 'Kaffee'] },
+  { d: 'Am All-you-can-eat-Buffet: Wie gehst du vor?', n: 'Am All-you-can-eat-Buffet: Wie geht {n} vor?', o: ['Mit klarer Strategie', 'Alles auf einen Teller', 'Zuerst zum Nachtisch', 'Nach einem Teller satt und sauer'] },
+
+  // Party und Freunde
+  { d: 'Wo findet man dich auf einer Party?', n: 'Wo findet man {n} auf einer Party?', o: ['Auf der Tanzfläche', 'In der Küche', 'Am Buffet', 'Schon auf dem Heimweg'] },
+  { d: 'Wie verabschiedest du dich von einer Party?', n: 'Wie verabschiedet sich {n} von einer Party?', o: ['Bei jedem einzeln', 'Kurz winken', 'Heimlich verschwinden', 'Gar nicht – wird rausgeworfen'] },
+  { d: 'Wie bist du, wenn du etwas getrunken hast?', n: 'Wie ist {n} nach ein paar Gläsern?', o: ['Laut', 'Kuschelig und sentimental', 'Müde', 'Hungrig'] },
+  { d: 'Du musst Karaoke singen. Was machst du?', n: 'Karaoke-Abend! Was macht {n}?', o: ['Gibt das Mikro nicht mehr her', 'Nur im Duett', 'Erst nach drei Getränken', 'Muss plötzlich dringend weg'] },
+  { d: 'Wie tanzt du?', n: 'Wie tanzt {n}?', o: ['Richtig gut', 'Mit viel Einsatz und wenig Takt', 'Wippen am Rand', 'Nur, wenn keiner schaut'] },
+  { d: 'Eine Verabredung wird kurzfristig abgesagt. Dein erster Gedanke?', n: 'Eine Verabredung wird kurzfristig abgesagt. Was denkt {n} zuerst?', o: ['„Schade!“', '„Endlich Sofa!“', '„Unverschämtheit!“', '„Welche Verabredung?“'] },
+  { d: 'Welche Rolle hast du in der Freundesgruppe?', n: 'Welche Rolle hat {n} in der Freundesgruppe?', o: ['Plant alles', 'Macht die Witze', 'Hört zu', 'Kommt zu spät'] },
+  { d: 'Du verlierst beim Brettspiel. Wie reagierst du?', n: '{n} verliert beim Brettspiel. Was passiert?', o: ['Gratuliert fair', 'Will sofort Revanche', 'Zweifelt die Regeln an', 'Ist den Rest des Abends still'] },
+  { d: 'Mogelst du beim Spielen?', n: 'Mogelt {n} beim Spielen?', o: ['Niemals', 'Nur bei Kindern (zu deren Gunsten)', 'Wenn es keiner merkt', 'Ständig – und richtig schlecht'] },
+  { d: 'Was wäre dein perfektes Geschenk?', n: 'Was wäre das perfekte Geschenk für {n}?', o: ['Etwas Selbstgemachtes', 'Ein gemeinsames Erlebnis', 'Technik', 'Bargeld'] },
+  { d: 'Du bekommst ein furchtbares Geschenk. Was machst du?', n: '{n} bekommt ein furchtbares Geschenk. Was passiert?', o: ['Oscarreife Freude spielen', 'Ehrlich sagen', 'Das Gesicht verrät alles', 'Weiterverschenken'] },
+
+  // Urlaub und Freizeit
+  { d: 'Wie packst du deinen Koffer?', n: 'Wie packt {n} den Koffer?', o: ['Tage vorher mit Liste', 'Am Abend vorher', 'Eine Stunde vor Abfahrt', 'Viel zu viel, viel zu spät'] },
+  { d: 'Wie sieht dein Traumurlaub aus?', n: 'Wie sieht der Traumurlaub von {n} aus?', o: ['Strand und nichts tun', 'Berge und Bewegung', 'Stadt und Sehenswürdigkeiten', 'Rucksack und Abenteuer'] },
+  { d: 'Wann bist du am Flughafen?', n: 'Wann ist {n} am Flughafen?', o: ['Vier Stunden vorher', 'Zwei Stunden vorher', 'Rennt beim letzten Aufruf zum Gate', 'Steht am falschen Terminal'] },
+  { d: 'Was vergisst du im Urlaub am ehesten?', n: 'Was vergisst {n} im Urlaub am ehesten?', o: ['Ladekabel', 'Zahnbürste', 'Unterwäsche', 'Nichts, es gibt eine Liste'] },
+  { d: 'Wie bist du als Beifahrer?', n: 'Wie ist {n} auf dem Beifahrersitz?', o: ['Bremst mit', 'Schläft nach fünf Minuten', 'Macht die Musik', 'Weiß alles besser'] },
+  { d: 'Wie fährst du Auto?', n: 'Wie fährt {n} Auto?', o: ['Entspannt', 'Zügig', 'Mit viel Geschimpfe', 'Am liebsten gar nicht'] },
+  { d: 'Ihr habt euch verlaufen. Was machst du?', n: 'Ihr habt euch verlaufen. Was macht {n}?', o: ['Handy raus', 'Jemanden fragen', 'Selbstbewusst weitergehen', 'Behaupten, das war so geplant'] },
+  { d: 'In welches kalte Wasser gehst du rein?', n: 'Der See hat 15 Grad. Was macht {n}?', o: ['Direkt reinspringen', 'Zentimeter für Zentimeter', 'Nur die Füße', 'Vom Handtuch aus zuschauen'] },
+  { d: 'Welche Filme magst du am liebsten?', n: 'Welche Filme mag {n} am liebsten?', o: ['Komödien', 'Action', 'Horror und Thriller', 'Romantik'] },
+  { d: 'Was passiert, wenn du abends einen Film anmachst?', n: 'Filmabend! Was macht {n}?', o: ['Schläft nach 20 Minuten ein', 'Redet ständig dazwischen', 'Hängt am Handy', 'Schaut konzentriert bis zum Abspann'] },
+  { d: 'Wie ist dein Verhältnis zu Sport?', n: 'Wie ist das Verhältnis von {n} zu Sport?', o: ['Fast jeden Tag', 'Ein-, zweimal pro Woche', 'Nur die Anmeldung im Studio', 'Zuschauen zählt auch'] },
+  { d: 'Welche Attraktion nimmst du im Freizeitpark?', n: 'Was macht {n} im Freizeitpark?', o: ['Die schlimmste Achterbahn, dreimal', 'Nur die gemütlichen Bahnen', 'Taschen halten', 'Den Pommesstand testen'] },
+
+  // Macken und Ängste
+  { d: 'Eine große Spinne sitzt im Schlafzimmer. Was machst du?', n: 'Eine große Spinne sitzt im Schlafzimmer. Was macht {n}?', o: ['Glas drüber und raus damit', 'Schreien und Hilfe holen', 'Staubsauger!', 'Ihr einen Namen geben'] },
+  { d: 'Wovor hast du am meisten Angst?', n: 'Wovor hat {n} am meisten Angst?', o: ['Höhe', 'Spinnen und Krabbeltiere', 'Vor vielen Leuten reden', 'Leerer Akku'] },
+  { d: 'Was nervt dich am meisten?', n: 'Was nervt {n} am meisten?', o: ['Lautes Schmatzen', 'Unpünktlichkeit', 'Langsame Leute im Weg', 'Schlechte Laune am Morgen'] },
+  { d: 'Wie bist du, wenn du Hunger hast?', n: 'Wie ist {n} mit Hunger?', o: ['Ganz normal', 'Still', 'Gereizt', 'Gefährlich'] },
+  { d: 'Wie bist du, wenn du krank bist?', n: '{n} hat Schnupfen. Was passiert?', o: ['Weitermachen, als wäre nichts', 'Ins Bett und Ruhe', 'Großes Leiden mit Publikum', 'Symptome googeln und das Schlimmste erwarten'] },
+  { d: 'Wie gut kannst du lügen?', n: 'Wie gut kann {n} lügen?', o: ['Perfekt', 'Geht so', 'Wird sofort rot', 'Muss dabei lachen'] },
+  { d: 'Wie gut bewahrst du Geheimnisse?', n: 'Wie gut bewahrt {n} Geheimnisse?', o: ['Wie ein Grab', 'Erzählt es genau einer Person', 'Hält es bis zum zweiten Bier', 'Welches Geheimnis? Wissen doch alle!'] },
+  { d: 'Wann musst du bei Filmen weinen?', n: 'Wann muss {n} bei Filmen weinen?', o: ['Nie', 'Wenn ein Tier stirbt', 'Bei jedem Happy End', 'Schon bei der Werbung'] },
+  { d: 'Wie triffst du Entscheidungen?', n: 'Wie trifft {n} Entscheidungen?', o: ['Aus dem Bauch', 'Mit Tabelle und Vergleich', 'Andere fragen', 'Aufschieben, bis es sich erledigt'] },
+  { d: 'Wie reagierst du im Streit?', n: 'Wie reagiert {n} im Streit?', o: ['Wird laut', 'Wird still', 'Diskutiert bis zum Sieg', 'Entschuldigt sich sofort'] },
+  { d: 'Was machst du, wenn dir im Bus jemand gegenübersitzt und starrt?', n: 'Im Bus starrt jemand {n} an. Was passiert?', o: ['Zurückstarren', 'Aufs Handy schauen', 'Freundlich lächeln', 'Den Platz wechseln'] },
+  { d: 'Du stolperst mitten in der Stadt. Was machst du?', n: '{n} stolpert mitten in der Stadt. Was passiert?', o: ['Lachen', 'Weitergehen, als wäre nichts', 'Böse auf den Boden schauen', 'Daraus ein kurzes Joggen machen'] },
+  { d: 'Wie viele Selfies machst du, bis eins passt?', n: 'Wie viele Selfies macht {n}, bis eins passt?', o: ['Keins, nie', 'Eins reicht', 'Fünf bis zehn', 'Der Speicher ist voll'] },
+
+  // Geld, Träume, Was wäre wenn
+  { d: 'Du gewinnst eine Million. Was machst du zuerst?', n: '{n} gewinnt eine Million. Was passiert zuerst?', o: ['Haus kaufen', 'Weltreise buchen', 'Alles anlegen', 'Kündigen'] },
+  { d: 'Wie gehst du mit Geld um?', n: 'Wie geht {n} mit Geld um?', o: ['Sparfuchs', 'Gut geplant', 'Gönnt sich', 'Welches Geld?'] },
+  { d: 'Welche Superkraft hättest du gern?', n: 'Welche Superkraft hätte {n} gern?', o: ['Fliegen', 'Unsichtbar sein', 'Gedanken lesen', 'Zeit anhalten'] },
+  { d: 'Zombies greifen an. Welche Rolle hast du?', n: 'Zombies greifen an. Welche Rolle hat {n}?', o: ['Führt die Gruppe an', 'Versteckt sich mit den Vorräten', 'Ist als Erstes dran', 'Freundet sich mit den Zombies an'] },
+  { d: 'In welche Show würdest du am ehesten gehen?', n: 'In welche Show würde {n} am ehesten gehen?', o: ['Eine Quizshow', 'Eine Kochshow', 'Eine Tanzshow', 'Ins Dschungelcamp'] },
+  { d: 'Welches Tier wärst du?', n: 'Welches Tier wäre {n}?', o: ['Faultier', 'Hund', 'Katze', 'Honigdachs'] },
+  { d: 'Allein auf einer Insel: Was nimmst du mit?', n: 'Allein auf einer Insel: Was nimmt {n} mit?', o: ['Messer', 'Handy (ohne Netz)', 'Bier', 'Einen von uns'] },
+  { d: 'Zeitreise! Wohin geht es?', n: 'Zeitreise! Wohin will {n}?', o: ['Zu den Dinosauriern', 'Ins Mittelalter', 'In die Achtziger', '100 Jahre in die Zukunft'] },
+  { d: 'Welchen Beruf hättest du als Kind am liebsten gehabt?', n: 'Welchen Beruf wollte {n} als Kind am ehesten haben?', o: ['Feuerwehr oder Polizei', 'Etwas mit Tieren', 'Star auf der Bühne oder im Stadion', 'Weltraum'] },
+  { d: 'Du darfst ein Gesetz erlassen. Welches?', n: '{n} darf ein Gesetz erlassen. Welches?', o: ['Vier-Tage-Woche', 'Freibier am Freitag', 'Mittagsschlaf-Pflicht', 'Wer drängelt, muss ganz nach hinten'] },
+  { d: 'Wofür würdest du dich am ehesten in eine lange Schlange stellen?', n: 'Wofür würde sich {n} am ehesten in eine lange Schlange stellen?', o: ['Essen', 'Konzertkarten', 'Ein Schnäppchen', 'Für gar nichts'] },
+  { d: 'Was wärst du für ein Schüler gewesen – laut deinen Lehrern?', n: 'Was haben die Lehrer wohl über {n} gesagt?', o: ['Fleißig und brav', 'Redet zu viel', 'Könnte mehr, wenn …', 'Schaut aus dem Fenster'] },
+  { d: 'Wie würdest du einen Einbrecher vertreiben?', n: 'Nachts poltert es im Haus. Was macht {n}?', o: ['Mit der Bratpfanne nachsehen', 'Decke über den Kopf', 'Jemand anderen vorschicken', 'Weiterschlafen, nichts gehört'] },
+  { d: 'Wie lange hältst du ohne Handy aus?', n: 'Wie lange hält {n} ohne Handy aus?', o: ['Eine Woche, locker', 'Einen Tag', 'Eine Stunde', 'Bis zur nächsten Toilettenpause'] }
+];

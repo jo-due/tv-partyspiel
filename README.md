@@ -11,6 +11,7 @@ Partyspiel für den Samsung Smart TV: Der TV ist das Spielbrett, die Handys sind
 - Musik-Raten (geplant)
 - Mal-und-Rate ✔
 - Wer würde am ehesten …? (Trinkspiel, ab 18) ✔
+- Wie gut kennst du …? ✔ (ab 2 Spielern, mit vielen am lustigsten)
 - Spieleabend: mehrere Punkte-Spiele hintereinander, Platzpunkte 5/3/2/1, Siegerehrung ✔
 
 ## Technik
@@ -20,6 +21,7 @@ Partyspiel für den Samsung Smart TV: Der TV ist das Spielbrett, die Handys sind
 - Neue Malbegriffe: `js/begriffe-malen.js`
 - Neue „Wer würde“-Fragen: `js/fragen-werwuerde.js`
 - Neue Bluff-Fragen: `js/fragen-bluff.js`
+- Neue „Wie gut kennst du“-Fragen: `js/fragen-kennst.js`
 
 ## Quellen
 - Avatar-Grafiken: [Twemoji](https://github.com/jdecked/twemoji), © Twitter/X und weitere Mitwirkende, Lizenz [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)

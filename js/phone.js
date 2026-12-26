@@ -19,6 +19,7 @@ PS.startPhone = function (room) {
   var countdown = null;
   var vote = { round: 0, target: null };   // Wer würde: meine Stimme in dieser Frage
   var bl = { round: 0, text: '', own: -1, knows: false, ownRound: 0, pick: -1, pickRound: 0, draft: '', draftRound: 0 };   // Bluff-Quiz
+  var kn = { round: 0, star: null, text: '', pick: -1 };   // Wie gut kennst du: meine Wahl in dieser Frage
   var seenTv = false;
 
   // Mal-und-Rate
@@ -33,7 +34,7 @@ PS.startPhone = function (room) {
 
   function show(id) {
     var s = ['p-join', 'p-wait', 'p-question', 'p-reveal', 'p-final', 'p-mchoose', 'p-mdraw', 'p-mguess', 'p-mreveal',
-             'p-wintro', 'p-wvote', 'p-wreveal', 'p-aintro', 'p-astanding', 'p-afinal', 'p-bwrite', 'p-bvote', 'p-breveal'];
+             'p-wintro', 'p-wvote', 'p-wreveal', 'p-aintro', 'p-astanding', 'p-afinal', 'p-bwrite', 'p-bvote', 'p-breveal', 'p-kvote', 'p-kreveal'];
     for (var i = 0; i < s.length; i++) { $(s[i]).className = (s[i] === id) ? 'screen' : 'screen hidden'; }
     $('phone').className = (id === 'p-mdraw') ? 'phone drawing' : 'phone';
   }
@@ -173,6 +174,8 @@ PS.startPhone = function (room) {
     if (ph === 'b-write') { renderBluffWrite(); }
     if (ph === 'b-vote') { renderBluffVote(); }
     if (ph === 'b-reveal') { renderBluffReveal(mine); }
+    if (ph === 'k-vote') { renderKennVote(); } else { kn.round = 0; }
+    if (ph === 'k-reveal') { renderKennReveal(mine); }
     if (ph === 'a-intro') { renderAbendIntro(); }
     if (ph === 'a-standing') { renderAbendStanding(); }
     if (ph === 'a-final') { renderAbendFinal(); }
@@ -235,9 +238,9 @@ PS.startPhone = function (room) {
 
     renderAbendPicker();
 
-    $('p-start').textContent = st.kind === 'abend' ? 'Spieleabend starten' : mode.name + ' starten';
+    $('p-start').textContent = st.kind === 'abend' ? 'Spieleabend starten' : (mode.short || mode.name) + ' starten';
     $('p-start').onclick = function () { control('next'); };
-    var need = st.mode === 'bluff' ? 3 : ((st.mode === 'malen' || st.mode === 'werwuerde' || st.mode === 'abend') ? 2 : 1);
+    var need = st.mode === 'bluff' ? 3 : ((st.mode === 'malen' || st.mode === 'werwuerde' || st.mode === 'kennst' || st.mode === 'abend') ? 2 : 1);
     $('p-start-hint').textContent = st.players.length < need ? mode.name + ' braucht mindestens ' + need + ' Spieler.' : '';
   }
 
@@ -660,6 +663,55 @@ PS.startPhone = function (room) {
     $('p-br-end').className = (isHost() && st.round < st.total) ? 'secondary' : 'hidden';
   }
 
+  // ---------- Wie gut kennst du …? ----------
+  function renderKennVote() {
+    show('p-kvote');
+    if (kn.round !== st.round || kn.star !== st.starId || kn.text !== st.q.n) { kn = { round: st.round, star: st.starId, text: st.q.n, pick: -1 }; }
+    var star = st.starId === myId, s = playerById(st.starId), name = s ? s.name : '';
+    $('p-kv-round').textContent = 'Frage ' + st.round + ' von ' + st.total;
+    $('p-kv-you').className = star ? 'k-you' : 'hidden';
+    $('p-kv-you').textContent = '⭐ Es geht um dich! Antworte ehrlich und verrate nichts.';
+    $('p-kv-text').textContent = star ? st.q.d : st.q.n;
+    var h = '';
+    for (var i = 0; i < st.q.o.length; i++) {
+      h += '<button class="b-opt-btn' + (kn.pick === i ? ' sel' : '') + '" data-i="' + i + '"><b>' + 'ABCD'.charAt(i) + '</b>' + PS.esc(st.q.o[i]) + '</button>';
+    }
+    $('p-kv-opts').innerHTML = h;
+    var bs = $('p-kv-opts').querySelectorAll('button');
+    for (var j = 0; j < bs.length; j++) {
+      bs[j].onclick = function () {
+        kn.pick = parseInt(this.getAttribute('data-i'), 10);
+        tv({ type: 'kvote', round: st.round, idx: kn.pick });
+        clearInterval(countdown);
+        renderKennVote();
+      };
+    }
+    var done = st.answered && st.answered.indexOf(myId) >= 0;
+    $('p-kv-info').innerHTML = kn.pick >= 0 ? 'Gewählt: <b>' + 'ABCD'.charAt(kn.pick) + '</b> – du kannst noch umentscheiden.' :
+      (done ? 'Du hast schon gewählt.' : (star ? 'Was stimmt am ehesten?' : 'Was hat ' + PS.esc(name) + ' wohl gewählt?'));
+    $('p-kv-end').className = isHost() ? 'secondary' : 'hidden';
+    startCountdown('p-kv-time');
+  }
+
+  function renderKennReveal(mine) {
+    show('p-kreveal');
+    var r = st.reveal, star = r.starId === myId, t, tipped = false;
+    for (var i = 0; i < r.options.length; i++) { if (r.options[i].voters.indexOf(myId) >= 0) { tipped = true; } }
+    $('p-kr-label').textContent = star ? 'Deine Antwort' : 'Antwort von ' + r.starName;
+    $('p-kr-answer').textContent = r.answer >= 0 ? r.options[r.answer].t : 'Keine Antwort';
+    if (r.answer < 0) { t = '<span class="muted">Keine Punkte in dieser Runde.</span>'; }
+    else if (star) {
+      t = r.right ? '<span class="good">' + r.right + ' von ' + r.tips + ' kennen dich gut: +1</span>' : '<span class="bad">Keiner hat dich durchschaut!</span>';
+    }
+    else if (r.pts[myId]) { t = '<span class="good">Richtig getippt: +2</span>'; }
+    else { t = tipped ? '<span class="bad">Leider daneben!</span>' : '<span class="muted">Du hast nicht getippt.</span>'; }
+    $('p-kr-mine').innerHTML = t;
+    $('p-kr-total').textContent = mine ? 'Gesamt: ' + mine.score + (mine.score === 1 ? ' Punkt' : ' Punkte') : '';
+    $('p-kr-host').className = isHost() ? '' : 'hidden';
+    $('p-kr-next').textContent = st.round >= st.total ? (st.abend ? 'Zum Zwischenstand' : 'Zum Endstand') : 'Nächste Frage';
+    $('p-kr-end').className = (isHost() && st.round < st.total) ? 'secondary' : 'hidden';
+  }
+
   // ---------- Spieleabend ----------
   // Spielleiter: Spiele antippen = dazu (hinten anhängen) oder weg
   function renderAbendPicker() {
@@ -773,6 +825,7 @@ PS.startPhone = function (room) {
   $('p-bw-btn').onclick = submitBluff;
   $('p-bw-input').onkeydown = function (e) { if (e.keyCode === 13) { submitBluff(); } };
   $('p-br-next').onclick = function () { control('next'); };
+  $('p-kr-next').onclick = function () { control('next'); };
   $('p-mr-next').onclick = function () { control('next'); };
   $('p-wi-go').onclick = function () { control('next'); };
   $('p-wr-next').onclick = function () { control('next'); };
@@ -787,7 +840,7 @@ PS.startPhone = function (room) {
     if (window.confirm('Abend jetzt beenden und zur Siegerehrung?')) { control('end'); }
   };
 
-  var endBtns = ['p-q-end', 'p-r-end', 'p-mc-end', 'p-md-end', 'p-mg-end', 'p-mr-end', 'p-wv-end', 'p-wr-end', 'p-bw-end', 'p-bv-end', 'p-br-end'];
+  var endBtns = ['p-q-end', 'p-r-end', 'p-mc-end', 'p-md-end', 'p-mg-end', 'p-mr-end', 'p-wv-end', 'p-wr-end', 'p-bw-end', 'p-bv-end', 'p-br-end', 'p-kv-end', 'p-kr-end'];
   for (var eb = 0; eb < endBtns.length; eb++) { $(endBtns[eb]).onclick = endGame; }
   function endGame() {
     if (window.confirm('Spiel jetzt beenden und Endstand zeigen?')) { control('end'); }

@@ -1,7 +1,7 @@
 /* ===================================================================
    Look „Comic-Knall“: Rasterpunkte, dicke schwarze Rahmen, harte Schatten.
    Hintergrundfarbe pro Spiel über die Body-Klasse th-…:
-   gelb = Menü & Schätz-Duell, blau = Mal-und-Rate, pink = Trinkspiel, grün = Bluff-Quiz, orange = Spieleabend
+   gelb = Menü & Schätz-Duell, blau = Mal-und-Rate, pink = Trinkspiel, grün = Bluff-Quiz, lila = Wie gut kennst du, orange = Spieleabend
    TV-Browser ist Chrome 63: kein conic-gradient, CSS-Variablen gehen.
    =================================================================== */
 * { box-sizing: border-box; }
@@ -14,6 +14,7 @@ body.th-blau   { --bg: #59d4ff; --tint: #dff5ff; }
 body.th-pink   { --bg: #ff8fb8; --tint: #ffe1ec; }
 body.th-orange { --bg: #ff9a3c; --tint: #ffe6cc; }
 body.th-gruen  { --bg: #7fe08f; --tint: #e3fbe7; }
+body.th-lila   { --bg: #c39bff; --tint: #efe4ff; }
 /* Strahlenkranz oben rechts (nur TV) */
 body.tv-body::before { content: ''; position: fixed; right: -18vw; top: -18vw; width: 52vw; height: 52vw; z-index: -1;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'%3E%3Cpath fill='white' fill-opacity='0.35' d='M500 500L1500 500L1488 656ZM500 500L1440 842L1375 985ZM500 500L1266 1143L1156 1255ZM500 500L1000 1366L858 1434ZM500 500L674 1485L517 1500ZM500 500L326 1485L174 1446ZM500 500L0 1366L-129 1277ZM500 500L-266 1143L-357 1015ZM500 500L-440 842L-482 691ZM500 500L-500 500L-488 344ZM500 500L-440 158L-375 15ZM500 500L-266 -143L-156 -255ZM500 500L-0 -366L142 -434ZM500 500L326 -485L483 -500ZM500 500L674 -485L826 -446ZM500 500L1000 -366L1129 -277ZM500 500L1266 -143L1357 -15ZM500 500L1440 158L1482 309Z'/%3E%3C/svg%3E") no-repeat center / contain; }
@@ -438,3 +439,45 @@ button:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink)
 .b-p-answer { background: #c9f7d6; }
 /* Längenauswahl mit 4 Möglichkeiten (Extra lang) */
 .lens .len { width: auto; flex: 0 1 10em; }
+
+/* ================= Wie gut kennst du …? ================= */
+.k-star { text-align: center; font-family: Bangers, Impact, sans-serif; font-size: 2.4em; letter-spacing: 0.04em; margin: 0.1em 0 0; }
+.k-opts { display: flex; flex-wrap: wrap; max-width: 84vw; margin: 0.8em auto 0; }
+.k-opts .b-opt { width: calc(50% - 1em); margin: 0.4em 0.5em; font-size: 1.5em; }
+#tv-kvote .question { font-size: 2.1em; margin-top: 0.3em; }
+#tv-kvote .b-timerow { margin-top: 0.8em; }
+#tv-kvote .chips.center { margin-top: 0.6em; }
+#tv-kreveal .round { margin: 0; }
+#tv-kreveal .question.small { margin: 0.2em auto 0.6em; }
+#tv-kreveal .b-opt { font-size: 1.3em; min-height: 3em; }
+#tv-kreveal .b-info { max-width: 13em; }
+#tv-kreveal .b-opt.nope { opacity: 0.85; }
+#tv-kreveal .k-sum { text-align: center; font-weight: 900; font-size: 1.3em; margin: 0.6em 0 0; }
+#tv-kreveal .k-sum .av { margin: 0 0.1em; }
+#tv-kreveal .tv-actions { margin-top: 0.8em; }
+/* Punktestand läuft in mehreren Spalten, damit auch 24 Spieler auf den Bildschirm passen */
+.k-score { display: flex; flex-wrap: wrap; justify-content: center; max-width: 88vw; margin: 0.4em auto 0; }
+.k-cell { display: flex; align-items: center; background: #fff; border: 0.18vw solid var(--ink); box-shadow: 0.25vw 0.25vw 0 var(--ink);
+          margin: 0.25em 0.3em; padding: 0.2em 0.6em; font-weight: 900; font-size: 1.1em; width: 17em; }
+.k-cell.win { background: #c9f7d6; }
+.k-cell .k-n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-cell .k-p { color: var(--green); margin: 0 0.5em; }
+#tv-kvote.many { margin-top: -1vw; }
+#tv-kvote.many .round { font-size: 1.3em; }
+#tv-kvote.many .k-star { font-size: 1.8em; }
+#tv-kvote.many .question { font-size: 1.6em; padding: 0.35em 1em; }
+#tv-kvote.many .k-opts { margin-top: 0.4em; }
+#tv-kvote.many .b-opt { font-size: 1.15em; margin: 0.25em 0.5em; }
+#tv-kvote.many .b-timerow { margin-top: 0.3em; }
+#tv-kvote.many .chips.center { margin-top: 0.3em; }
+#tv-kvote.many .chip { font-size: 0.85em; margin: 0.2em; }
+#tv-kvote.many .tv-actions { margin-top: 0.5em; }
+#tv-kreveal.many .k-cell { font-size: 0.9em; width: 15.5em; margin: 0.15em 0.25em; padding: 0.1em 0.5em; }
+#tv-kreveal.many .question.small { font-size: 1.4em; }
+#tv-kreveal.many .b-opt { font-size: 1.1em; }
+.k-you { background: var(--blue); color: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 10px 14px; margin: 12px 0;
+         font-weight: 900; box-shadow: 4px 4px 0 var(--ink); }
+/* Fünf und mehr Spiele: am Handy drei pro Reihe; am TV darf die linke Spalte den QR-Code nie aus dem Bild schieben */
+#p-modes.seg { flex-wrap: wrap; }
+.phone #p-modes button { flex: 1 1 28%; }
+#tv-lobby .tv-left { min-width: 0; }

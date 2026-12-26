@@ -142,6 +142,26 @@
     <div class="tv-actions center"><button id="tv-br-next" data-act="next" class="big">Nächste Frage</button><button id="tv-br-end" data-act="end">Spiel beenden</button></div>
   </div>
 
+  <!-- Wie gut kennst du …? -->
+  <div id="tv-kvote" class="screen hidden">
+    <div id="tv-kv-round" class="round"></div>
+    <div id="tv-kv-star" class="k-star"></div>
+    <div id="tv-kv-text" class="question"></div>
+    <div id="tv-kv-opts" class="k-opts"></div>
+    <div class="b-timerow"><div class="timer"><div id="tv-kv-bar" class="bar"></div></div><div id="tv-kv-time" class="time"></div></div>
+    <div id="tv-kv-players" class="chips center"></div>
+    <div class="tv-actions center"><button data-act="next">Auflösen</button><button data-act="end">Spiel beenden</button></div>
+  </div>
+
+  <div id="tv-kreveal" class="screen hidden">
+    <div id="tv-kr-round" class="round"></div>
+    <div id="tv-kr-text" class="question small"></div>
+    <div id="tv-kr-opts" class="k-opts"></div>
+    <div id="tv-kr-sum" class="k-sum"></div>
+    <div id="tv-kr-score" class="k-score"></div>
+    <div class="tv-actions center"><button id="tv-kr-next" data-act="next" class="big">Nächste Frage</button><button id="tv-kr-end" data-act="end">Spiel beenden</button></div>
+  </div>
+
   <div id="tv-final" class="screen hidden">
     <div class="round">Endstand</div>
     <div id="tv-f-winner" class="answer"></div>
@@ -366,6 +386,25 @@
     <p id="p-br-total" class="muted"></p>
     <div id="p-br-host" class="hidden"><button id="p-br-next">Nächste Frage</button></div>
     <button id="p-br-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <!-- Wie gut kennst du …? -->
+  <div id="p-kvote" class="screen hidden">
+    <div class="p-row"><span id="p-kv-round" class="muted"></span><span id="p-kv-time" class="time-s"></span></div>
+    <div id="p-kv-you" class="k-you"></div>
+    <p id="p-kv-text" class="big-text"></p>
+    <div id="p-kv-opts"></div>
+    <p id="p-kv-info" class="muted"></p>
+    <button id="p-kv-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <div id="p-kreveal" class="screen hidden">
+    <div id="p-kr-label" class="muted"></div>
+    <p id="p-kr-answer" class="big-text b-p-answer"></p>
+    <p id="p-kr-mine" class="big-text"></p>
+    <p id="p-kr-total" class="muted"></p>
+    <div id="p-kr-host" class="hidden"><button id="p-kr-next">Nächste Frage</button></div>
+    <button id="p-kr-end" class="secondary hidden">Spiel beenden</button>
   </div>
 
   <!-- Spieleabend -->
