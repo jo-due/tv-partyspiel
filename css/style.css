@@ -571,3 +571,18 @@ button:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink)
 .tiny .table .row { -webkit-column-break-inside: avoid; break-inside: avoid; }
 .tiny .r-val { display: none; }
 .tiny .r-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Virtuelle Spieler: ihre Antworten stehen am TV und beim Captain am Handy */
+.h-bots { display: flex; justify-content: center; flex-wrap: wrap; max-width: 90vw; margin: 0.6em auto 0; }
+.h-bots:empty, .h-p-bots:empty { display: none; }
+.h-bot { flex: 0 1 38vw; background: #fff; border: 0.22vw solid var(--ink); border-radius: 1em; box-shadow: 0.35vw 0.35vw 0 var(--ink);
+         margin: 0.3em 0.6em; padding: 0.4em 0.9em; font-size: 1.3em; font-weight: 900; }
+.h-bot > span:last-child { display: block; font-size: 1.15em; margin-top: 0.15em; color: var(--red); }
+.h-p-bots { background: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 8px 12px; margin-top: 12px; line-height: 1.4; }
+#tv-hplay.bots .question { font-size: 1.6em; margin-top: 0.3em; padding: 0.4em 1em; }
+#tv-hplay.bots .h-scale { margin-top: 0.5em; }
+#tv-hplay.bots .h-bots { margin-top: 0.3em; }
+#tv-hplay.bots .h-bot { font-size: 1.15em; padding: 0.25em 0.8em; }
+#tv-hplay.bots .h-sub { margin-top: 0.5em; }
+#tv-hplay.bots .h-list { font-size: 1.2em; }
+#tv-hplay.bots .h-cell { margin: 0.25em; padding: 0.2em 0.6em 0.2em 0.3em; }
+#tv-hplay.bots .tv-actions { margin-top: 0.7em; }

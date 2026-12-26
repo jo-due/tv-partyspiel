@@ -92,7 +92,7 @@ PS.startTV = function () {
   var okSingle = savedMode && savedMode !== 'abend' && PS.modeById(savedMode).id === savedMode && PS.modeById(savedMode).ready;
   // kind: null = Spielart noch nicht gewählt, 'einzel' oder 'abend' (wird bei jedem Start neu gefragt)
   var state = { phase: 'lobby', kind: null, kindSel: 'einzel', cursor: 0,
-                mode: okSingle ? savedMode : 'schaetzen', single: okSingle ? savedMode : 'schaetzen', roundsBy: {} };
+                mode: okSingle ? savedMode : 'schaetzen', single: okSingle ? savedMode : 'schaetzen', roundsBy: {}, bots: false };
   for (var mi = 0; mi < PS.MODES.length; mi++) { if (PS.MODES[mi].ready) { state.roundsBy[PS.MODES[mi].id] = PS.MODES[mi].def; } }
   var game = null;
   var tick = null;
@@ -212,7 +212,7 @@ PS.startTV = function () {
       if (state.phase === 'k-reveal') { msg.reveal = game.reveal; }
     }
     if (isScheiss()) { scheissMsg(msg); }
-    if (state.phase === 'lobby') { msg.abendSeq = abendSeq; }
+    if (state.phase === 'lobby') { msg.abendSeq = abendSeq; msg.bots = state.bots; }
     if (abend) {
       msg.abend = { seq: abend.seq, i: abend.i, len: abend.len, total: abend.total };
       if (state.phase === 'a-standing') { msg.abend.last = abend.last; }
@@ -726,8 +726,25 @@ PS.startTV = function () {
   // Das erste Handy eines Teams (ids[0]) zeigt die Zahl bzw. sortiert als Captain.
   // rid = eindeutige Rundennummer, damit Handys nie eine alte Zahl anzeigen
   var TEAM_MIN = 8;
+
+  // Virtuelle Spieler (nur Einzelspiel „Heißer Scheiß“): stehen in players, aber nicht in order.
+  // Sie bekommen eine Zahl, ihre Antwort erscheint am TV; Captain werden sie nie.
+  var BOTS = [{ id: 'bot-1', name: 'Robo-Rudi', av: '1f47d' }, { id: 'bot-2', name: 'Blech-Berta', av: '1f47b' }];
+  function hBotsOn() { return state.bots && state.kind === 'einzel'; }
+  function hCount() { return order.length + (hBotsOn() ? BOTS.length : 0); }
+  function hAddBots() {
+    hDropBots();
+    if (!hBotsOn()) { return; }
+    for (var i = 0; i < BOTS.length; i++) {
+      players[BOTS[i].id] = { id: BOTS[i].id, name: BOTS[i].name, score: 0, avatar: freeAvatar(BOTS[i].av, BOTS[i].id), bot: true };
+    }
+  }
+  function hDropBots() { for (var i = 0; i < BOTS.length; i++) { delete players[BOTS[i].id]; } }
+  function hIsBot(unit) { var p = players[unit.ids[0]]; return !!(p && p.bot); }
+  function hSetBots(on) { if (state.phase === 'lobby') { state.bots = !!on; update(); } }
   function startScheiss() {
-    if (order.length < 4) { flash('Für Heißer Scheiß braucht es mindestens 4 Spieler.'); return; }
+    if (hCount() < 4) { flash('Für Heißer Scheiß braucht es mindestens 4 Spieler.'); return; }
+    hAddBots();
     for (var i = 0; i < order.length; i++) { players[order[i]].score = 0; }
     game = { mode: 'scheiss', list: shuffle(SCHEISSTHEMEN), qi: 0, turn: 0, rid: Date.now() % 1000000000, teams: false, pairs: {},
              units: [], nextU: 1, cap: null, q: null, say: [], nums: {}, sort: [], reveal: null };
@@ -741,7 +758,7 @@ PS.startTV = function () {
     update();
   }
   function hIntroDone() {
-    if (order.length < 4) { flash('Für Heißer Scheiß braucht es mindestens 4 Spieler.'); return; }
+    if (hCount() < 4) { flash('Für Heißer Scheiß braucht es mindestens 4 Spieler.'); return; }
     if (game.teams && hCanTeam()) { state.phase = 'h-team'; update(); return; }
     game.teams = false;
     hBegin();
@@ -772,7 +789,7 @@ PS.startTV = function () {
   }
   function hMinCap() {
     var m = null;
-    for (var i = 0; i < game.units.length; i++) { if (m === null || game.units[i].cap < m) { m = game.units[i].cap; } }
+    for (var i = 0; i < game.units.length; i++) { if (!hIsBot(game.units[i]) && (m === null || game.units[i].cap < m)) { m = game.units[i].cap; } }
     return m || 0;
   }
   // Alle Spieler ohne Team bzw. neu Dazugekommene bekommen einen eigenen Platz
@@ -790,6 +807,9 @@ PS.startTV = function () {
       if (mate && mate !== 'solo' && players[mate] && !seen[mate]) { list.push(mate); seen[mate] = true; }
       game.units.push({ u: 'u' + (game.nextU++), ids: list, score: 0, cap: min });
     }
+    for (i = 0; i < BOTS.length; i++) {
+      if (players[BOTS[i].id] && !seen[BOTS[i].id]) { game.units.push({ u: 'u' + (game.nextU++), ids: [BOTS[i].id], score: 0, cap: 0 }); }
+    }
   }
 
   function hBegin() {
@@ -806,8 +826,9 @@ PS.startTV = function () {
     if (game.turn && hLast()) { goFinal(); return; }
     hSyncUnits();
     if (game.units.length < 3) { flash('Zu wenige Spieler für eine weitere Runde.'); goFinal(); return; }
-    var c = game.units[0];
-    for (var i = 1; i < game.units.length; i++) { if (game.units[i].cap < c.cap) { c = game.units[i]; } }
+    var c = null;
+    for (var i = 0; i < game.units.length; i++) { if (!hIsBot(game.units[i]) && (!c || game.units[i].cap < c.cap)) { c = game.units[i]; } }
+    if (!c) { goFinal(); return; }
     c.cap++;
     game.cap = c.u;
     game.turn++;
@@ -821,10 +842,20 @@ PS.startTV = function () {
     var say = [], deck = [], i;
     for (i = 0; i < game.units.length; i++) { if (game.units[i].u !== game.cap) { say.push(game.units[i].u); } }
     game.say = shuffle(say);
-    game.nums = {};
-    for (i = 0; i < say.length; i++) {
-      if (!deck.length) { deck = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); }   // über 10 Antworten: Zahlen doppelt
-      game.nums[say[i]] = deck.pop();
+    // Virtuelle Spieler haben je Thema nur 5 Antworten: neu verteilen, falls zwei die gleiche hätten
+    for (var tries = 0; tries < 50; tries++) {
+      game.nums = {}; game.botSay = {}; deck = [];
+      var used = {}, clash = false;
+      for (i = 0; i < say.length; i++) {
+        if (!deck.length) { deck = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); }   // über 10 Antworten: Zahlen doppelt
+        game.nums[say[i]] = deck.pop();
+        if (!hIsBot(hUnit(say[i]))) { continue; }
+        var lv = Math.ceil(game.nums[say[i]] / 2) - 1;
+        if (used[lv]) { clash = true; }
+        used[lv] = true;
+        game.botSay[say[i]] = game.q.r ? game.q.r[lv] : 'Piep.';
+      }
+      if (!clash) { break; }
     }
     game.sort = [];
     game.reveal = null;
@@ -891,7 +922,7 @@ PS.startTV = function () {
   function sendScheissNums() {
     for (var i = 0; i < game.say.length; i++) {
       var u = hUnit(game.say[i]);
-      if (u) { send(T + '/p/' + u.ids[0], { type: 'hnum', rid: game.rid, num: game.nums[u.u] }); }
+      if (u && !hIsBot(u)) { send(T + '/p/' + u.ids[0], { type: 'hnum', rid: game.rid, num: game.nums[u.u] }); }
     }
   }
   function scheissMsg(msg) {
@@ -902,10 +933,11 @@ PS.startTV = function () {
     if (ph === 'h-intro') { msg.canTeam = hCanTeam(); msg.teams = game.teams && hCanTeam(); return; }
     if (ph === 'h-team') { msg.pairs = game.pairs; return; }
     msg.units = [];
+    for (var b = 0; b < BOTS.length; b++) { if (players[BOTS[b].id]) { msg.players.push(players[BOTS[b].id]); } }
     for (var i = 0; i < game.units.length; i++) { msg.units.push({ u: game.units[i].u, ids: game.units[i].ids, score: game.units[i].score }); }
     msg.cap = game.cap;
     msg.q = game.q;
-    if (ph === 'h-play') { msg.say = game.say; msg.sort = game.sort; }
+    if (ph === 'h-play') { msg.say = game.say; msg.sort = game.sort; msg.botSay = game.botSay; }
     if (ph === 'h-reveal') {
       var r = game.reveal;
       msg.last = hLast();
@@ -1229,7 +1261,10 @@ PS.startTV = function () {
     flashTimer = setTimeout(function () { $('tv-flash').className = 'flash hidden'; }, 3000);
   }
 
-  function update() { render(); broadcast(); }
+  function update() {
+    if (state.phase === 'lobby') { hDropBots(); }
+    render(); broadcast();
+  }
 
   function render() {
     var ph = state.phase;
@@ -1369,7 +1404,7 @@ PS.startTV = function () {
     } else if (state.mode === 'kennst') {
       $('tv-settings').textContent = PS.modeById('kennst').name + ' ' + (n ? n + ' Fragen' : 'Jeder ist einmal dran') + ' · ' + KENN_SECONDS + ' Sekunden pro Frage';
     } else if (state.mode === 'scheiss') {
-      $('tv-settings').textContent = 'Heißer Scheiß · endlos · ab 4 Spielern, ab ' + TEAM_MIN + ' auch in Teams · ab 18';
+      $('tv-settings').textContent = 'Heißer Scheiß · endlos · ab 4 Spielern, ab ' + TEAM_MIN + ' auch in Teams · ab 18' + (state.bots ? ' · mit 2 virtuellen Spielern' : '');
     } else if (state.mode === 'werwuerde') {
       $('tv-settings').textContent = 'Trinkspiel · endlos · ' + VOTE_SECONDS + ' Sekunden zum Abstimmen · ab 18';
     } else if (state.mode === 'malen') {
@@ -1751,6 +1786,12 @@ PS.startTV = function () {
     $('tv-hp-cap').innerHTML = 'Captain: ' + hWho(hUnit(game.cap));
     var html = '', i, open = 0;
     for (i = 0; i < game.say.length; i++) {
+      if (game.botSay[game.say[i]]) { html += '<div class="h-bot">' + hWho(hUnit(game.say[i])) + '<span>' + PS.esc(game.botSay[game.say[i]]) + '</span></div>'; }
+    }
+    $('tv-hp-bots').innerHTML = html;
+    if (html) { $('tv-hplay').className += ' bots'; }
+    html = '';
+    for (i = 0; i < game.say.length; i++) {
       if (game.sort.indexOf(game.say[i]) >= 0) { continue; }
       open++;
       html += '<div class="h-cell">' + hWho(hUnit(game.say[i])) + '</div>';
@@ -1925,7 +1966,7 @@ PS.startTV = function () {
         // Gleicher Name schon da (z. B. Handy hat neu geladen)? Dann Platz und Punkte übernehmen.
         var oldId = null;
         for (var pid in players) {
-          if (players.hasOwnProperty(pid) && players[pid].name.toLowerCase() === name.toLowerCase()) { oldId = pid; }
+          if (players.hasOwnProperty(pid) && !players[pid].bot && players[pid].name.toLowerCase() === name.toLowerCase()) { oldId = pid; }
         }
         if (oldId) {
           var p = players[oldId];
@@ -2014,6 +2055,7 @@ PS.startTV = function () {
       if (data.action === 'lobby') { toLobby(); }
       if (data.action === 'end') { endGame(); }
       if (data.action === 'hteams') { hSetTeams(!!data.n); }
+      if (data.action === 'hbots') { hSetBots(!!data.n); }
       if (data.action === 'hnew') { hNewTopic(); }
       if (data.action === 'mode') { setMode(data.n); }
       if (data.action === 'kind') { setKind(data.n); }

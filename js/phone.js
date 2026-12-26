@@ -249,7 +249,11 @@ PS.startPhone = function (room) {
     $('p-start').textContent = st.kind === 'abend' ? 'Spieleabend starten' : (mode.short || mode.name) + ' starten';
     $('p-start').onclick = function () { control('next'); };
     var need = mode.min ? mode.min : ((st.mode === 'malen' || st.mode === 'werwuerde' || st.mode === 'kennst' || st.mode === 'abend') ? 2 : 1);
-    $('p-start-hint').textContent = st.players.length < need ? mode.name + ' braucht mindestens ' + need + ' Spieler.' : '';
+    var bots = st.mode === 'scheiss' && st.bots;
+    $('p-bots').className = st.mode === 'scheiss' ? 'secondary' : 'hidden';
+    $('p-bots').textContent = bots ? '🤖 Virtuelle Spieler entfernen' : '🤖 Zwei virtuelle Spieler dazu';
+    $('p-bots').onclick = function () { control('hbots', bots ? 0 : 1); };
+    $('p-start-hint').textContent = st.players.length + (bots ? 2 : 0) < need ? mode.name + ' braucht mindestens ' + need + ' Spieler.' : '';
   }
 
   // ---------- Mal-und-Rate ----------
@@ -823,6 +827,11 @@ PS.startPhone = function (room) {
       h += '<button class="m-guesser' + (hs.sel === open[i] ? ' sel' : '') + '" data-u="' + open[i] + '">' + hWho(hUnit(open[i])) + '</button>';
     }
     $('p-hc-open').innerHTML = h;
+    h = '';
+    for (i = 0; i < st.say.length; i++) {
+      if (st.botSay && st.botSay[st.say[i]]) { h += '<div><b>' + hNames(hUnit(st.say[i])) + ':</b> ' + PS.esc(st.botSay[st.say[i]]) + '</div>'; }
+    }
+    $('p-hc-bots').innerHTML = h;
     $('p-hc-openbox').className = open.length ? '' : 'hidden';
     var at = hs.sel ? hs.list.indexOf(hs.sel) : -1;
     function gap(k) { return hs.sel && !(at >= 0 && (k === at || k === at + 1)) ? '<button class="h-gap" data-k="' + k + '">hierhin</button>' : ''; }
