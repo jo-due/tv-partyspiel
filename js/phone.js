@@ -20,6 +20,8 @@ PS.startPhone = function (room) {
   var vote = { round: 0, target: null };   // Wer würde: meine Stimme in dieser Frage
   var bl = { round: 0, text: '', own: -1, knows: false, ownRound: 0, pick: -1, pickRound: 0, draft: '', draftRound: 0 };   // Bluff-Quiz
   var kn = { round: 0, star: null, text: '', pick: -1 };   // Wie gut kennst du: meine Wahl in dieser Frage
+  var hn = { rid: 0, num: null };                   // Heißer Scheiß: meine geheime Zahl
+  var hs = { rid: 0, list: [], sel: null };          // Heißer Scheiß: Reihenfolge des Captains
   var seenTv = false;
 
   // Mal-und-Rate
@@ -34,7 +36,8 @@ PS.startPhone = function (room) {
 
   function show(id) {
     var s = ['p-join', 'p-wait', 'p-question', 'p-reveal', 'p-final', 'p-mchoose', 'p-mdraw', 'p-mguess', 'p-mreveal',
-             'p-wintro', 'p-wvote', 'p-wreveal', 'p-aintro', 'p-astanding', 'p-afinal', 'p-bwrite', 'p-bvote', 'p-breveal', 'p-kvote', 'p-kreveal'];
+             'p-wintro', 'p-wvote', 'p-wreveal', 'p-aintro', 'p-astanding', 'p-afinal', 'p-bwrite', 'p-bvote', 'p-breveal', 'p-kvote', 'p-kreveal',
+             'p-hintro', 'p-hteam', 'p-hnum', 'p-hcap', 'p-hreveal'];
     for (var i = 0; i < s.length; i++) { $(s[i]).className = (s[i] === id) ? 'screen' : 'screen hidden'; }
     $('phone').className = (id === 'p-mdraw') ? 'phone drawing' : 'phone';
   }
@@ -176,6 +179,10 @@ PS.startPhone = function (room) {
     if (ph === 'b-reveal') { renderBluffReveal(mine); }
     if (ph === 'k-vote') { renderKennVote(); } else { kn.round = 0; }
     if (ph === 'k-reveal') { renderKennReveal(mine); }
+    if (ph === 'h-intro') { renderHIntro(); }
+    if (ph === 'h-team') { renderHTeam(); }
+    if (ph === 'h-play') { renderHPlay(); }
+    if (ph === 'h-reveal') { renderHReveal(); }
     if (ph === 'a-intro') { renderAbendIntro(); }
     if (ph === 'a-standing') { renderAbendStanding(); }
     if (ph === 'a-final') { renderAbendFinal(); }
@@ -190,6 +197,7 @@ PS.startPhone = function (room) {
                 PS.avatarHtml(rk[j].avatar, rk[j].name) + PS.esc(rk[j].name) +
                 '</span><span>' + rk[j].score + '</span></div>';
       }
+      if (st.mode === 'scheiss' && st.units) { html = hTable(); }
       $('p-f-list').innerHTML = html;
       $('p-f-host').className = isHost() ? '' : 'hidden';
     }
@@ -240,7 +248,7 @@ PS.startPhone = function (room) {
 
     $('p-start').textContent = st.kind === 'abend' ? 'Spieleabend starten' : (mode.short || mode.name) + ' starten';
     $('p-start').onclick = function () { control('next'); };
-    var need = st.mode === 'bluff' ? 3 : ((st.mode === 'malen' || st.mode === 'werwuerde' || st.mode === 'kennst' || st.mode === 'abend') ? 2 : 1);
+    var need = mode.min ? mode.min : ((st.mode === 'malen' || st.mode === 'werwuerde' || st.mode === 'kennst' || st.mode === 'abend') ? 2 : 1);
     $('p-start-hint').textContent = st.players.length < need ? mode.name + ' braucht mindestens ' + need + ' Spieler.' : '';
   }
 
@@ -493,6 +501,10 @@ PS.startPhone = function (room) {
       var changed = bl.ownRound !== data.round || bl.own !== data.own;
       bl.ownRound = data.round; bl.own = data.own; bl.knows = data.knows;
       if (changed && st && st.phase === 'b-vote') { renderBluffVote(); }
+    } else if (data.type === 'hnum') {
+      var fresh = hn.rid !== data.rid || hn.num !== data.num;
+      hn = { rid: data.rid, num: data.num };
+      if (fresh && st && st.phase === 'h-play' && st.rid === data.rid) { renderHPlay(); }
     } else if (data.type === 'needsync' && data.turn === mal.turn) {
       flush();
       tv({ type: 'drawsync', turn: mal.turn, seq: mal.seq, strokes: mal.strokes });
@@ -712,6 +724,165 @@ PS.startPhone = function (room) {
     $('p-kr-end').className = (isHost() && st.round < st.total) ? 'secondary' : 'hidden';
   }
 
+  // ---------- Heißer Scheiß ----------
+  function hUnit(u) { for (var i = 0; i < st.units.length; i++) { if (st.units[i].u === u) { return st.units[i]; } } return null; }
+  function hMine() { for (var i = 0; i < (st.units || []).length; i++) { if (st.units[i].ids.indexOf(myId) >= 0) { return st.units[i]; } } return null; }
+  function hNames(un) {
+    var n = [];
+    for (var i = 0; un && i < un.ids.length; i++) { var p = playerById(un.ids[i]); if (p) { n.push(p.name); } }
+    return PS.esc(n.join(' & '));
+  }
+  function hWho(un) {
+    var h = '';
+    for (var i = 0; un && i < un.ids.length; i++) { var p = playerById(un.ids[i]); if (p) { h += PS.avatarHtml(p.avatar, p.name); } }
+    return h + hNames(un);
+  }
+  function hTable() {
+    var list = [], h = '';
+    for (var i = 0; i < st.units.length; i++) { if (st.units[i].ids.length) { list.push({ id: st.units[i].u, v: st.units[i].score }); } }
+    list = PS.places(list);
+    for (i = 0; i < list.length; i++) {
+      var un = hUnit(list[i].id);
+      h += '<div class="row' + (un.ids.indexOf(myId) >= 0 ? ' me' : '') + '"><span>' + list[i].place + '. ' + hWho(un) + '</span><span>' + list[i].v + '</span></div>';
+    }
+    return h;
+  }
+  function hLabel() { return 'Runde ' + st.round + (st.total ? ' von ' + st.total : ''); }
+  function hTopic(id) {
+    $(id).innerHTML = PS.esc(st.q.t) + '<div class="h-p-scale"><div><b>1</b> ' + PS.esc(st.q.a) + '</div><div><b>10</b> ' + PS.esc(st.q.b) + '</div></div>';
+  }
+
+  function renderHIntro() {
+    show('p-hintro');
+    var host = isHost();
+    $('p-hi-host').className = host ? '' : 'hidden';
+    $('p-hi-guest').className = host ? 'muted hidden' : 'muted';
+    $('p-hi-choice').className = st.canTeam ? '' : 'hidden';
+    $('p-hi-solo').className = st.teams ? '' : 'sel';
+    $('p-hi-team').className = st.teams ? 'sel' : '';
+    $('p-hi-go').textContent = st.teams ? 'Weiter zur Teamwahl' : 'Los geht’s';
+  }
+
+  function renderHTeam() {
+    show('p-hteam');
+    var mate = st.pairs[myId], h = '', open = 0, i;
+    var mp = mate && mate !== 'solo' ? playerById(mate) : null;
+    $('p-ht-me').innerHTML = mp ? 'Dein Team: <b>du &amp; ' + PS.esc(mp.name) + '</b>' :
+      (mate === 'solo' ? 'Du spielst <b>alleine</b>.' : 'Tipp auf deinen Teampartner!');
+    for (i = 0; i < st.players.length; i++) {
+      var p = st.players[i], m = st.pairs[p.id];
+      if (!m) { open++; }
+      if (p.id === myId || p.id === mate) { continue; }
+      var q = m && m !== 'solo' ? playerById(m) : null;
+      h += '<button class="m-guesser' + (m ? ' taken' : '') + '" data-id="' + p.id + '"' + (m ? ' disabled' : '') + '>' + PS.avatarHtml(p.avatar, p.name) +
+           '<span>' + PS.esc(p.name) + (q ? ' <small>mit ' + PS.esc(q.name) + '</small>' : (m ? ' <small>alleine</small>' : '')) + '</span></button>';
+    }
+    $('p-ht-list').innerHTML = h;
+    var bs = $('p-ht-list').querySelectorAll('button');
+    for (i = 0; i < bs.length; i++) { bs[i].onclick = function () { tv({ type: 'hpair', target: this.getAttribute('data-id') }); }; }
+    $('p-ht-solo').textContent = mate ? (mp ? 'Team auflösen' : 'Doch einen Partner suchen') : 'Ich spiele alleine';
+    $('p-ht-solo').onclick = function () { tv({ type: 'hpair', target: mate ? null : 'solo' }); };
+    $('p-ht-host').className = isHost() ? '' : 'hidden';
+    $('p-ht-open').textContent = open ? 'Noch ohne Team: ' + open + ' – wer übrig bleibt, spielt alleine.' : 'Alle sind bereit.';
+  }
+
+  function renderHPlay() {
+    var un = hMine(), cap = hUnit(st.cap);
+    if (un && un.u === st.cap && un.ids[0] === myId) { renderHCap(un); return; }
+    show('p-hnum');
+    $('p-hn-round').textContent = hLabel();
+    hTopic('p-hn-topic');
+    var first = un ? playerById(un.ids[0]) : null, box = '', txt;
+    if (!un) { txt = 'Du bist ab der nächsten Runde dabei.'; }
+    else if (un.u === st.cap) { txt = 'Ihr seid Captain! Sortiert zusammen auf dem Handy von <b>' + PS.esc(first ? first.name : '') + '</b>.'; }
+    else if (un.ids[0] !== myId) { txt = 'Eure Zahl steht auf dem Handy von <b>' + PS.esc(first ? first.name : '') + '</b>. Denkt euch zusammen eine Antwort aus!'; }
+    else {
+      box = hn.rid === st.rid ? hn.num : '…';
+      txt = 'Sag laut eine Antwort, die zu ' + (un.ids.length > 1 ? 'eurer' : 'deiner') + ' Zahl passt. Die Zahl nicht verraten!';
+    }
+    $('p-hn-numbox').className = box === '' ? 'hidden' : 'h-p-num';
+    $('p-hn-num').textContent = box;
+    $('p-hn-label').textContent = un && un.ids.length > 1 ? 'Eure geheime Zahl' : 'Deine geheime Zahl';
+    $('p-hn-text').innerHTML = txt;
+    $('p-hn-cap').innerHTML = 'Captain: ' + hWho(cap);
+    $('p-hn-new').className = $('p-hn-end').className = isHost() ? 'secondary' : 'hidden';
+  }
+
+  // Captain: Namen antippen, dann die Stelle antippen, an die er gehört
+  function renderHCap(un) {
+    show('p-hcap');
+    if (hs.rid !== st.rid) { hs = { rid: st.rid, list: (st.sort || []).slice(), sel: null }; }
+    var open = [], i, h = '';
+    hs.list = hs.list.filter(function (u) { return st.say.indexOf(u) >= 0; });
+    for (i = 0; i < st.say.length; i++) { if (hs.list.indexOf(st.say[i]) < 0) { open.push(st.say[i]); } }
+    if (hs.sel && st.say.indexOf(hs.sel) < 0) { hs.sel = null; }
+    $('p-hc-round').textContent = hLabel();
+    $('p-hc-you').textContent = '🎖 ' + (un.ids.length > 1 ? 'Ihr seid Captain! Hört euch die Antworten an und sortiert sie.' : 'Du bist Captain! Hör dir die Antworten an und sortiere sie.');
+    hTopic('p-hc-topic');
+    for (i = 0; i < open.length; i++) {
+      h += '<button class="m-guesser' + (hs.sel === open[i] ? ' sel' : '') + '" data-u="' + open[i] + '">' + hWho(hUnit(open[i])) + '</button>';
+    }
+    $('p-hc-open').innerHTML = h;
+    $('p-hc-openbox').className = open.length ? '' : 'hidden';
+    var at = hs.sel ? hs.list.indexOf(hs.sel) : -1;
+    function gap(k) { return hs.sel && !(at >= 0 && (k === at || k === at + 1)) ? '<button class="h-gap" data-k="' + k + '">hierhin</button>' : ''; }
+    h = gap(0);
+    for (i = 0; i < hs.list.length; i++) {
+      h += '<button class="h-row' + (hs.sel === hs.list[i] ? ' sel' : '') + '" data-u="' + hs.list[i] + '"><b>' + (i + 1) + '.</b> ' + hWho(hUnit(hs.list[i])) + '</button>' + gap(i + 1);
+    }
+    $('p-hc-list').innerHTML = h || '<p class="muted">Noch leer</p>';
+    $('p-hc-info').textContent = hs.sel ? 'Wohin damit? Stelle antippen.' :
+      (open.length ? (hs.list.length ? 'Nächsten Namen antippen. Umsortieren geht jederzeit.' : 'Tipp auf einen Namen, sobald du die Antwort gehört hast.') :
+      'Alle einsortiert. Zum Umsortieren einen Namen antippen.');
+    var us = $('p-hcap').querySelectorAll('[data-u]');
+    for (i = 0; i < us.length; i++) {
+      us[i].onclick = function () {
+        var u = this.getAttribute('data-u');
+        if (!hs.list.length) { hs.list.push(u); hs.sel = null; sendSort(false); }   // der Erste braucht keine Stelle
+        else { hs.sel = hs.sel === u ? null : u; }
+        renderHCap(un);
+      };
+    }
+    var gs = $('p-hc-list').querySelectorAll('.h-gap');
+    for (i = 0; i < gs.length; i++) {
+      gs[i].onclick = function () {
+        var k = parseInt(this.getAttribute('data-k'), 10), old = hs.list.indexOf(hs.sel);
+        if (old >= 0) { hs.list.splice(old, 1); if (old < k) { k--; } }
+        hs.list.splice(k, 0, hs.sel);
+        hs.sel = null;
+        sendSort(false);
+        renderHCap(un);
+      };
+    }
+    $('p-hc-done').className = open.length || hs.sel ? 'hidden' : '';
+    $('p-hc-new').className = $('p-hc-end').className = isHost() ? 'secondary' : 'hidden';
+  }
+  function sendSort(done) { tv({ type: 'hsort', rid: hs.rid, list: hs.list, done: done }); }
+
+  function renderHReveal() {
+    show('p-hreveal');
+    var r = st.reveal, un = hMine(), t = '', num = '';
+    if (!r.done) { t = 'Schau auf den TV! 🥁'; }
+    else if (!un) { t = 'Du bist ab der nächsten Runde dabei.'; }
+    else if (un.u === st.cap) {
+      t = r.right + ' von ' + r.rows.length + ' richtig einsortiert' + (r.all ? ' – alles richtig!' : '.') + '<br>' +
+          (r.capPts ? '<span class="good">+' + r.capPts + (r.capPts === 1 ? ' Punkt' : ' Punkte') + '</span>' : '<span class="muted">Diesmal keine Punkte</span>');
+    } else {
+      for (var i = 0; i < r.rows.length; i++) {
+        if (r.rows[i].u !== un.u) { continue; }
+        num = r.rows[i].num;
+        t = r.rows[i].ok ? '<span class="good">Richtig einsortiert: +1</span>' : '<span class="bad">Der Captain hat’s falsch einsortiert.</span>';
+      }
+    }
+    $('p-hr-num').className = num === '' ? 'hidden' : 'p-answer';
+    $('p-hr-num').textContent = num;
+    $('p-hr-mine').innerHTML = t;
+    $('p-hr-total').textContent = r.done && un ? (un.ids.length > 1 ? 'Euer Team: ' : 'Gesamt: ') + un.score + (un.score === 1 ? ' Punkt' : ' Punkte') : '';
+    $('p-hr-host').className = isHost() ? '' : 'hidden';
+    $('p-hr-next').textContent = !r.done ? 'Alles aufdecken' : (st.last ? 'Zum Zwischenstand' : 'Nächste Runde');
+    $('p-hr-end').className = isHost() && !(r.done && st.last) ? 'secondary' : 'hidden';
+  }
+
   // ---------- Spieleabend ----------
   // Spielleiter: Spiele antippen = dazu (hinten anhängen) oder weg
   function renderAbendPicker() {
@@ -826,6 +997,15 @@ PS.startPhone = function (room) {
   $('p-bw-input').onkeydown = function (e) { if (e.keyCode === 13) { submitBluff(); } };
   $('p-br-next').onclick = function () { control('next'); };
   $('p-kr-next').onclick = function () { control('next'); };
+  $('p-hr-next').onclick = function () { control('next'); };
+  $('p-hi-go').onclick = function () { control('next'); };
+  $('p-ht-go').onclick = function () { control('next'); };
+  $('p-hi-solo').onclick = function () { control('hteams', 0); };
+  $('p-hi-team').onclick = function () { control('hteams', 1); };
+  $('p-hc-done').onclick = function () { sendSort(true); };
+  $('p-hn-new').onclick = $('p-hc-new').onclick = function () {
+    if (window.confirm('Anderes Thema? Alle bekommen neue Zahlen.')) { control('hnew'); }
+  };
   $('p-mr-next').onclick = function () { control('next'); };
   $('p-wi-go').onclick = function () { control('next'); };
   $('p-wr-next').onclick = function () { control('next'); };
@@ -840,7 +1020,7 @@ PS.startPhone = function (room) {
     if (window.confirm('Abend jetzt beenden und zur Siegerehrung?')) { control('end'); }
   };
 
-  var endBtns = ['p-q-end', 'p-r-end', 'p-mc-end', 'p-md-end', 'p-mg-end', 'p-mr-end', 'p-wv-end', 'p-wr-end', 'p-bw-end', 'p-bv-end', 'p-br-end', 'p-kv-end', 'p-kr-end'];
+  var endBtns = ['p-q-end', 'p-r-end', 'p-mc-end', 'p-md-end', 'p-mg-end', 'p-mr-end', 'p-wv-end', 'p-wr-end', 'p-bw-end', 'p-bv-end', 'p-br-end', 'p-kv-end', 'p-kr-end', 'p-hn-end', 'p-hc-end', 'p-hr-end'];
   for (var eb = 0; eb < endBtns.length; eb++) { $(endBtns[eb]).onclick = endGame; }
   function endGame() {
     if (window.confirm('Spiel jetzt beenden und Endstand zeigen?')) { control('end'); }

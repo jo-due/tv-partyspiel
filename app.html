@@ -162,6 +162,48 @@
     <div class="tv-actions center"><button id="tv-kr-next" data-act="next" class="big">Nächste Frage</button><button id="tv-kr-end" data-act="end">Spiel beenden</button></div>
   </div>
 
+  <!-- Heißer Scheiß -->
+  <div id="tv-hintro" class="screen hidden">
+    <div class="w-intro h-intro">
+      <h1>Heißer Scheiß</h1>
+      <div class="h-rules">
+        <div><b>1</b>Jeder bekommt geheim eine Zahl von 1 bis 10 aufs Handy.</div>
+        <div><b>2</b>Zum Thema sagt jeder laut eine Antwort, die so heftig ist wie seine Zahl.</div>
+        <div><b>3</b>Der Captain hat keine Zahl. Er sortiert die Antworten von 1 nach 10.</div>
+      </div>
+      <p class="muted">Richtig einsortiert: +1 für die Antwort und +1 für den Captain. Alles richtig: Captain +2 extra. Ab 18!</p>
+      <div id="tv-hi-choice" class="hidden"></div>
+    </div>
+    <div class="tv-actions center"><button id="tv-hi-go" data-act="next" class="big">Los geht’s</button><button id="tv-hi-lobby" data-act="lobby">Zurück zum Menü</button></div>
+  </div>
+
+  <div id="tv-hteam" class="screen hidden">
+    <div class="round">Heißer Scheiß</div>
+    <div class="question small">Sucht euch am Handy einen Teampartner aus!</div>
+    <div id="tv-ht-list" class="h-list"></div>
+    <div id="tv-ht-info" class="b-hint"></div>
+    <div class="tv-actions center"><button data-act="next" class="big">Los geht’s</button></div>
+  </div>
+
+  <div id="tv-hplay" class="screen hidden">
+    <div class="h-top"><div id="tv-hp-round" class="round"></div><div id="tv-hp-cap" class="h-cap"></div></div>
+    <div id="tv-hp-text" class="question"></div>
+    <div class="h-scale"><div class="h-end"><b>1</b><span id="tv-hp-low"></span></div><div class="h-line"></div><div class="h-end hot"><span id="tv-hp-high"></span><b>10</b></div></div>
+    <div id="tv-hp-openbox"><div class="h-sub">Diese Antworten fehlen noch:</div><div id="tv-hp-open" class="h-list"></div></div>
+    <div class="h-sub">So sortiert der Captain:</div>
+    <div id="tv-hp-sort" class="h-list"></div>
+    <div class="tv-actions center"><button id="tv-hp-next" data-act="next" class="big">Auflösen</button><button data-act="hnew">Anderes Thema</button><button data-act="end">Spiel beenden</button></div>
+  </div>
+
+  <div id="tv-hreveal" class="screen hidden">
+    <div id="tv-hr-round" class="round"></div>
+    <div id="tv-hr-text" class="question"></div>
+    <div class="h-scale"><div class="h-end"><b>1</b><span id="tv-hr-low"></span></div><div class="h-line"></div><div class="h-end hot"><span id="tv-hr-high"></span><b>10</b></div></div>
+    <div id="tv-hr-list" class="h-list"></div>
+    <div id="tv-hr-after" class="invisible"><div id="tv-hr-sum" class="h-sum"></div><div id="tv-hr-score" class="k-score"></div></div>
+    <div class="tv-actions center"><button id="tv-hr-next" data-act="next" class="big">Nächste Runde</button><button id="tv-hr-end" data-act="end">Spiel beenden</button></div>
+  </div>
+
   <div id="tv-final" class="screen hidden">
     <div class="round">Endstand</div>
     <div id="tv-f-winner" class="answer"></div>
@@ -405,6 +447,56 @@
     <p id="p-kr-total" class="muted"></p>
     <div id="p-kr-host" class="hidden"><button id="p-kr-next">Nächste Frage</button></div>
     <button id="p-kr-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <!-- Heißer Scheiß -->
+  <div id="p-hintro" class="screen hidden">
+    <h1>Heißer Scheiß</h1>
+    <p class="big-text">Du bekommst geheim eine Zahl von 1 bis 10. Sag laut eine Antwort, die so heftig ist wie deine Zahl. Der Captain sortiert.</p>
+    <div id="p-hi-host" class="hidden">
+      <div id="p-hi-choice" class="hidden"><p class="muted">Wie wollt ihr spielen?</p>
+        <div class="seg"><button id="p-hi-solo">Einzeln</button><button id="p-hi-team">In Teams</button></div></div>
+      <button id="p-hi-go">Los geht’s</button>
+    </div>
+    <p id="p-hi-guest" class="muted hidden">Gleich geht’s los …</p>
+  </div>
+
+  <div id="p-hteam" class="screen hidden">
+    <p id="p-ht-me" class="big-text"></p>
+    <div id="p-ht-list" class="m-guessers"></div>
+    <button id="p-ht-solo" class="secondary"></button>
+    <div id="p-ht-host" class="hidden"><button id="p-ht-go">Los geht’s</button><p id="p-ht-open" class="muted"></p></div>
+  </div>
+
+  <div id="p-hnum" class="screen hidden">
+    <div id="p-hn-round" class="muted"></div>
+    <div id="p-hn-topic" class="big-text"></div>
+    <div id="p-hn-numbox" class="hidden"><div id="p-hn-label"></div><div id="p-hn-num" class="h-p-big"></div></div>
+    <p id="p-hn-text" class="big-text"></p>
+    <p id="p-hn-cap" class="muted"></p>
+    <button id="p-hn-new" class="secondary hidden">Anderes Thema</button>
+    <button id="p-hn-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <div id="p-hcap" class="screen hidden">
+    <div id="p-hc-round" class="muted"></div>
+    <div id="p-hc-you" class="k-you"></div>
+    <div id="p-hc-topic" class="big-text"></div>
+    <div id="p-hc-openbox"><div class="muted p-sub">Noch nicht einsortiert</div><div id="p-hc-open" class="m-guessers"></div></div>
+    <div class="muted p-sub">Deine Reihenfolge: oben 1, unten 10</div>
+    <div id="p-hc-list" class="h-p-list"></div>
+    <p id="p-hc-info" class="muted"></p>
+    <button id="p-hc-done" class="hidden">Fertig – auflösen!</button>
+    <button id="p-hc-new" class="secondary hidden">Anderes Thema</button>
+    <button id="p-hc-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <div id="p-hreveal" class="screen hidden">
+    <div id="p-hr-num" class="hidden"></div>
+    <p id="p-hr-mine" class="big-text"></p>
+    <p id="p-hr-total" class="muted"></p>
+    <div id="p-hr-host" class="hidden"><button id="p-hr-next">Nächste Runde</button></div>
+    <button id="p-hr-end" class="secondary hidden">Spiel beenden</button>
   </div>
 
   <!-- Spieleabend -->

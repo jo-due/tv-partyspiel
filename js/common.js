@@ -129,13 +129,14 @@ PS.MAL_COLORS = ['#111111', '#e53935', '#1e66f5', '#2e9e44', '#fbc02d', '#fb8c00
 PS.MAL_BG = '#ffffff';
 
 /* Hintergrundfarbe je Spiel (Look „Comic-Knall“): gelb = Menü/Schätz-Duell, blau = Mal-und-Rate,
-   pink = Trinkspiel, grün = Bluff-Quiz, lila = Wie gut kennst du, orange = Spieleabend-Zwischenstand und Siegerehrung */
+   pink = Trinkspiel, grün = Bluff-Quiz, lila = Wie gut kennst du, braun = Heißer Scheiß, orange = Spieleabend-Zwischenstand und Siegerehrung */
 PS.themeFor = function (phase, mode) {
   phase = phase || '';
   if (phase.indexOf('a-') === 0) { return 'orange'; }
   if (phase.indexOf('b-') === 0 || (phase === 'final' && mode === 'bluff')) { return 'gruen'; }
   if (phase.indexOf('k-') === 0 || (phase === 'final' && mode === 'kennst')) { return 'lila'; }
   if (phase.indexOf('m-') === 0 || (phase === 'final' && mode === 'malen')) { return 'blau'; }
+  if (phase.indexOf('h-') === 0 || (phase === 'final' && mode === 'scheiss')) { return 'braun'; }
   if (phase.indexOf('w-') === 0 || (phase === 'final' && mode === 'werwuerde')) { return 'pink'; }
   return 'gelb';
 };

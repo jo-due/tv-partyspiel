@@ -1,7 +1,7 @@
 /* ===================================================================
    Look „Comic-Knall“: Rasterpunkte, dicke schwarze Rahmen, harte Schatten.
    Hintergrundfarbe pro Spiel über die Body-Klasse th-…:
-   gelb = Menü & Schätz-Duell, blau = Mal-und-Rate, pink = Trinkspiel, grün = Bluff-Quiz, lila = Wie gut kennst du, orange = Spieleabend
+   gelb = Menü & Schätz-Duell, blau = Mal-und-Rate, pink = Trinkspiel, grün = Bluff-Quiz, lila = Wie gut kennst du, braun = Heißer Scheiß, orange = Spieleabend
    TV-Browser ist Chrome 63: kein conic-gradient, CSS-Variablen gehen.
    =================================================================== */
 * { box-sizing: border-box; }
@@ -15,6 +15,7 @@ body.th-pink   { --bg: #ff8fb8; --tint: #ffe1ec; }
 body.th-orange { --bg: #ff9a3c; --tint: #ffe6cc; }
 body.th-gruen  { --bg: #7fe08f; --tint: #e3fbe7; }
 body.th-lila   { --bg: #c39bff; --tint: #efe4ff; }
+body.th-braun  { --bg: #d9a574; --tint: #f7e8d8; }
 /* Strahlenkranz oben rechts (nur TV) */
 body.tv-body::before { content: ''; position: fixed; right: -18vw; top: -18vw; width: 52vw; height: 52vw; z-index: -1;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'%3E%3Cpath fill='white' fill-opacity='0.35' d='M500 500L1500 500L1488 656ZM500 500L1440 842L1375 985ZM500 500L1266 1143L1156 1255ZM500 500L1000 1366L858 1434ZM500 500L674 1485L517 1500ZM500 500L326 1485L174 1446ZM500 500L0 1366L-129 1277ZM500 500L-266 1143L-357 1015ZM500 500L-440 842L-482 691ZM500 500L-500 500L-488 344ZM500 500L-440 158L-375 15ZM500 500L-266 -143L-156 -255ZM500 500L-0 -366L142 -434ZM500 500L326 -485L483 -500ZM500 500L674 -485L826 -446ZM500 500L1000 -366L1129 -277ZM500 500L1266 -143L1357 -15ZM500 500L1440 158L1482 309Z'/%3E%3C/svg%3E") no-repeat center / contain; }
@@ -481,3 +482,92 @@ button:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink)
 #p-modes.seg { flex-wrap: wrap; }
 .phone #p-modes button { flex: 1 1 28%; }
 #tv-lobby .tv-left { min-width: 0; }
+
+/* ================= Heißer Scheiß ================= */
+.h-intro { margin-top: 0; }
+.h-rules { display: flex; margin: 1em 0 0.6em; }
+.h-rules > div { flex: 1; margin: 0 0.6vw; background: #fff; border: 0.25vw solid var(--ink); box-shadow: 0.45vw 0.45vw 0 var(--ink);
+                 padding: 0.6em 0.8em 0.8em; font-size: 1.5em; font-weight: 900; line-height: 1.3; }
+.h-rules b { display: block; font-family: Bangers, Impact, sans-serif; font-weight: normal; font-size: 1.8em; line-height: 1.1; color: var(--red); }
+.h-choice { max-width: 62vw; margin: 0 auto; text-align: left; }
+.h-top { display: flex; align-items: center; justify-content: space-between; }
+.h-cap { font-size: 1.5em; font-weight: 900; background: #ffd21f; border: 0.22vw solid var(--ink); border-radius: 2em; padding: 0.2em 0.9em;
+         box-shadow: 0.3vw 0.3vw 0 var(--ink); }
+.h-scale { display: flex; align-items: center; max-width: 84vw; margin: 0.9em auto 0; font-weight: 900; }
+.h-end { display: flex; align-items: center; background: #fff; border: 0.22vw solid var(--ink); border-radius: 2em; padding: 0.15em 0.9em 0.15em 0.2em; }
+.h-end.hot { padding: 0.15em 0.2em 0.15em 0.9em; }
+.h-end span { font-size: 1.4em; }
+.h-end b { flex: 0 0 auto; width: 1.6em; height: 1.6em; line-height: 1.65em; text-align: center; border-radius: 50%; background: var(--blue); color: #fff;
+           font-family: Bangers, Impact, sans-serif; font-weight: normal; font-size: 1.7em; margin-right: 0.4em; }
+.h-end.hot b { background: var(--red); margin: 0 0 0 0.4em; }
+.h-line { flex: 1; min-width: 3vw; height: 0.7em; border: 0.22vw solid var(--ink); border-left: 0; border-right: 0;
+          background: linear-gradient(to right, #2f7bff, #ffd21f, #e8222f); }
+.h-sub { text-align: center; font-size: 1.2em; font-weight: 900; margin: 1em 0 0.2em; }
+.h-list { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; max-width: 90vw; margin: 0 auto; font-size: 1.35em; }
+.h-list .muted { font-size: 0.85em; }
+.h-cell { display: flex; align-items: center; background: #fff; border: 0.22vw solid var(--ink); border-radius: 0.5em; box-shadow: 0.3vw 0.3vw 0 var(--ink);
+          padding: 0.3em 0.7em 0.3em 0.4em; margin: 0.35em; font-weight: 900; }
+.h-cell.placed { background: var(--tint); }
+.h-cell.open { border-style: dashed; box-shadow: none; }
+.h-cell.ok { background: #c9f7d6; }
+.h-cell.no { background: #ffc9c9; }
+.h-tag { font-size: 0.75em; color: #444; margin-left: 0.5em; }
+.h-num { font-family: Bangers, Impact, sans-serif; font-weight: normal; font-size: 1.9em; line-height: 1; min-width: 1.15em; text-align: center; margin-right: 0.25em; }
+.h-lt { font-weight: 900; font-size: 1.4em; line-height: 1; }
+.h-sum { text-align: center; font-weight: 900; font-size: 1.3em; margin: 0.7em 0 0; }
+#tv-hplay .question { font-size: 2.1em; }
+#tv-hreveal .round { margin: 0; }
+#tv-hreveal .question { font-size: 1.6em; margin: 0.2em auto 0; padding: 0.35em 1em; }
+#tv-hreveal .h-scale { margin: 0.7em auto 0.6em; }
+#tv-hreveal .tv-actions { margin-top: 0.8em; }
+.h-win { display: inline-block; margin: 0 0.4em; }
+/* Ab 10 Teams/Spielern kompakter */
+#tv-hplay.many .question { font-size: 1.6em; margin-top: 0.2em; padding: 0.35em 1em; }
+#tv-hplay.many .h-list { font-size: 1.05em; }
+#tv-hplay.many .h-sub { margin-top: 0.5em; }
+#tv-hplay.many .h-scale, #tv-hreveal.many .h-scale { margin-top: 0.4em; }
+#tv-hreveal.many .question { font-size: 1.35em; }
+#tv-hreveal.many .h-list { font-size: 0.95em; }
+#tv-hreveal.many .h-cell { margin: 0.2em; padding: 0.1em 0.5em 0.1em 0.2em; }
+#tv-hreveal.many .k-cell { font-size: 0.85em; width: 16em; margin: 0.12em 0.25em; padding: 0.1em 0.5em; }
+#tv-hreveal.many .h-sum { font-size: 1.1em; margin-top: 0.3em; }
+/* Handy */
+.h-p-scale { font-size: 16px; margin-top: 8px; line-height: 1.5; }
+.h-p-scale b { display: inline-block; min-width: 26px; text-align: center; border-radius: 13px; background: var(--blue); color: #fff; margin-right: 4px; }
+.h-p-scale div + div b { background: var(--red); }
+.h-p-num { text-align: center; background: #fff; border: 4px solid var(--ink); border-radius: 16px; box-shadow: 5px 5px 0 var(--ink); padding: 10px; margin: 16px 0; font-weight: 900; }
+.h-p-big { font-family: Bangers, Impact, sans-serif; font-weight: normal; font-size: 130px; line-height: 1; color: var(--red);
+           -webkit-text-stroke: 3px var(--ink); text-shadow: 5px 5px 0 var(--ink); }
+.h-p-list { margin-top: 6px; }
+.phone button.h-row { display: block; text-align: left; background: #fff; color: var(--ink); font-family: Nunito, Arial, sans-serif; font-weight: 900;
+                      font-size: 18px; letter-spacing: 0; text-shadow: none; padding: 9px 12px; margin-top: 8px; box-shadow: 3px 3px 0 var(--ink); }
+.phone button.h-row.sel { background: var(--blue); color: #fff; }
+.phone button.h-gap { display: block; background: #ffd21f; color: var(--ink); border: 3px dashed var(--ink); box-shadow: none; font-family: Nunito, Arial, sans-serif;
+                      font-weight: 900; font-size: 16px; letter-spacing: 0; text-shadow: none; padding: 9px; margin-top: 8px; }
+.phone button.m-guesser.taken { opacity: 0.5; box-shadow: none; }
+#p-hi-choice .seg button { font-size: 20px; padding: 14px 4px; }
+/* Regeln und Team-Auswahl zusammen auf einen Bildschirm */
+.h-intro h1 { margin: 0; }
+.h-intro .muted { margin: 0.6em 0; font-size: 1.2em; }
+.h-choice .mode.kind { padding: 0.5em 1em; }
+.h-choice .mode.kind .mode-name { font-size: 1.8em; }
+#tv-hteam.many .h-list { font-size: 1.1em; }
+#tv-hteam.many .h-cell { margin: 0.25em; padding: 0.15em 0.6em 0.15em 0.3em; }
+#tv-hreveal.huge { margin-top: -1vw; }
+#tv-hreveal.huge .h-list { font-size: 0.82em; }
+#tv-hreveal.huge .h-scale { margin: 0.3em auto; font-size: 0.85em; }
+#tv-hreveal.huge .k-cell { font-size: 0.8em; width: 14.5em; margin: 0.1em 0.2em; }
+#tv-hreveal.huge .tv-actions { margin-top: 0.4em; }
+/* Das ß der Comic-Schrift sieht aus wie ein B: in Großbuchstaben wird daraus „SS“ */
+.mode-name, .tv button.big, #tv-hintro h1, #tv-hteam .round, #tv-as-mode, #p-hintro h1, #p-start, #p-as-next { text-transform: uppercase; }
+#tv-final .answer { font-size: 3.6em; }
+.h-win .av { margin-right: 0.2em; }
+/* Spieleabend mit vielen Spielern: Tabellen passen auf einen Bildschirm */
+.compact .table .row, #tv-afinal.compact .table .row { font-size: 0.95em; padding: 0.12em 0.8em; }
+#tv-astanding.compact .tv-actions, #tv-afinal.compact .tv-actions { margin-top: 0.5em; }
+#tv-afinal.compact .table .row { font-size: 0.8em; padding: 0.08em 0.8em; }
+#tv-afinal.compact .podium { height: 13vw; }
+.tiny .table { -webkit-column-count: 2; column-count: 2; -webkit-column-gap: 0; column-gap: 0; }
+.tiny .table .row { -webkit-column-break-inside: avoid; break-inside: avoid; }
+.tiny .r-val { display: none; }
+.tiny .r-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
