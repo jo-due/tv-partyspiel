@@ -81,5 +81,10 @@ var WERWUERDE = [
   'laut sein, sodass sich die Nachbarn beschweren?',
   'einen One-Night-Stand am nächsten Morgen nicht mehr erkennen?',
   'aus Versehen beim Elternbesuch im Gästezimmer erwischt werden?',
-  'sich die Telefonnummer vom Ex unter „Nicht rangehen“ speichern?'
+  'sich die Telefonnummer vom Ex unter „Nicht rangehen“ speichern?',
+  'beim Besuch der Schwiegereltern das Klo verstopfen und heimlich gehen?',
+  'den eigenen Furz riechen und dabei stolz sein?',
+  'sich nackt im Spiegel selbst zuzwinkern?',
+  'sich am Morgen danach mit falschem Namen verabschieden?',
+  'beim ersten Date einen Dreier vorschlagen?'
 ];
