@@ -591,3 +591,9 @@ button:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink)
 .h-num { font-size: 1.6em; }
 .h-p-big { -webkit-text-stroke: 0; text-shadow: none; }
 .h-end b { font-size: 1.4em; line-height: 1.6em; }
+/* Runde mit virtuellen Spielern: auch bei langen Texten alles auf einem Bildschirm */
+#tv-hplay.bots { margin: -0.8vw 0 -1.2vw; }
+#tv-hplay.bots .question { margin-top: 0.15em; padding: 0.3em 1em; }
+#tv-hplay.bots .h-bot { font-size: 1.05em; }
+#tv-hplay.bots .h-sub { margin-top: 0.35em; }
+#tv-hplay.bots .tv-actions { margin-top: 0.5em; }
