@@ -586,3 +586,8 @@ button:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink)
 #tv-hplay.bots .h-list { font-size: 1.2em; }
 #tv-hplay.bots .h-cell { margin: 0.25em; padding: 0.2em 0.6em 0.2em 0.3em; }
 #tv-hplay.bots .tv-actions { margin-top: 0.7em; }
+/* Zahlen in normaler Schrift: in der Comic-Schrift sieht die 7 aus wie eine 1 */
+.h-p-big, .h-num, #p-hr-num, .h-end b { font-family: Nunito, Arial, sans-serif; font-weight: 900; letter-spacing: 0; }
+.h-num { font-size: 1.6em; }
+.h-p-big { -webkit-text-stroke: 0; text-shadow: none; }
+.h-end b { font-size: 1.4em; line-height: 1.6em; }

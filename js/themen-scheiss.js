@@ -139,5 +139,23 @@ var SCHEISSTHEMEN = [
   { t: 'Wen triffst du im Swingerclub?', a: 'kein Problem', b: 'Weihnachten fällt aus',
     r: ['Einen Fremden aus Hamburg.', 'Meinen alten Mathelehrer.', 'Den Nachbarn.', 'Meinen Chef.', 'Onkel Heinz und Tante Gerda.'] },
   { t: '4 Uhr nachts, sturzbetrunken: Bestell einen Döner.', a: 'klar verständlich', b: 'nur noch Laute',
-    r: ['Einen Döner mit allem, bitte.', 'Einmal Döner mit … äh … scharf.', 'Döna, aba mit ohne Swiebeln.', 'Dööö… mit alles … du bissn guter Freund …', 'Hngggh … mjam … ssscharf … (schläft ein)'] }
+    r: ['Einen Döner mit allem, bitte.', 'Einmal Döner mit … äh … scharf.', 'Döna, aba mit ohne Swiebeln.', 'Dööö… mit alles … du bissn guter Freund …', 'Hngggh … mjam … ssscharf … (schläft ein)'] },
+
+  // Vom 26.12.2026
+  { t: 'Ein Restaurantname, bei dem du sofort wieder umdrehst', a: 'etwas seltsam', b: 'garantierte Lebensmittelvergiftung',
+    r: ['Zum müden Löffel', 'Bei Günni in der Garage', 'Zur lauwarmen Mettstube', 'Das Haar in der Suppe', 'Salmonella, Buffet seit 1987'] },
+  { t: 'Ein Kleinkind schenkt dir ein hässliches Bild. Wie reagierst du?', a: 'eiskalt ehrlich', b: 'Tränen der Rührung',
+    r: ['Das kannst du gleich wieder mitnehmen.', 'Soll das ein Hund sein oder ein Unfall?', 'Oh. Schön bunt.', 'Das kommt sofort an den Kühlschrank!', '(schluchzt) Das ist das Schönste, was ich je bekommen habe!'] },
+  { t: 'Du packst ein Geschenk aus, das du hasst. Mach dein Gesicht vor.', a: 'schlecht geschauspielert', b: 'reif für Hollywood',
+    r: ['(Mundwinkel unten) Aha.', '(starrt es an) Oh. Ein … Ding.', '(lächelt etwas zu lang) Wie nett!', '(klatscht in die Hände) Genau das hab ich gebraucht!', '(Freudentränen, Umarmung) Woher wusstest du das nur?!'] },
+  { t: 'Ein Geräusch, das du im Schlafzimmer niemals hören willst', a: 'irritierend', b: 'absoluter Abtörner',
+    r: ['Der Nachbar hustet.', 'Das Bett knarzt verdächtig.', 'Schnarchen. Mittendrin.', 'Kichern aus dem Kleiderschrank.', '„Kinder, ich hab euch Schnittchen gemacht!“'] },
+  { t: 'Du wachst nackt im falschen Hotelzimmer auf. Dein erster Satz?', a: 'souverän', b: 'völlige Panik',
+    r: ['Guten Morgen. Zimmerservice bitte.', 'Schönes Zimmer. Ist das Ihres?', 'Das ist jetzt etwas unangenehm.', 'Wo ist meine Hose? WO IST MEINE HOSE?', 'AAAAH! WER SIND SIE? WER BIN ICH?'] },
+  { t: 'Womit überraschst du deinen Partner beim Vorspiel?', a: 'langweilig', b: 'unvergesslich',
+    r: ['Mit frischen Socken.', 'Mit einer Kerze.', 'Mit einer Massage und warmem Öl.', 'Mit Augenbinde und Schlagsahne.', 'Mit Feuershow, Saxofon und Umhang.'] },
+  { t: 'Ein Kosename, der die Stimmung sofort killt', a: 'süß gemeint', b: 'Trennungsgrund',
+    r: ['Mausebärchen.', 'Pupsi.', 'Mein kleiner Fleischklops.', 'Mutti.', 'Der Name von der Ex.'] },
+  { t: 'Was solltest du auf keinen Fall sagen, während du verhaftet wirst?', a: 'ungeschickt', b: 'garantiert Einzelzelle',
+    r: ['Bin ich zu schnell gelaufen?', 'Ich kenne Ihren Chef!', 'Schon wieder Sie?', 'Darf ich mal Ihre Pistole halten?', 'Schauen Sie bloß nicht in den Kofferraum!'] }
 ];
