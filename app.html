@@ -205,6 +205,64 @@
     <div class="tv-actions center"><button id="tv-hr-next" data-act="next" class="big">Nächste Runde</button><button id="tv-hr-end" data-act="end">Spiel beenden</button></div>
   </div>
 
+  <!-- Pub-Quiz -->
+  <div id="tv-pintro" class="screen hidden">
+    <div class="w-intro h-intro">
+      <h1>Pub-Quiz</h1>
+      <div class="pub-by">powered by Mufdi</div>
+      <div class="h-rules">
+        <div><b>1</b>Bildet Teams. Ein Handy pro Team tippt die Antwort.</div>
+        <div><b>2</b>Der Quizmaster wertet am eigenen Handy und spielt nicht mit.</div>
+        <div><b>3</b>1 Punkt pro richtiger Antwort. Bei Schätzfragen punktet, wer am nächsten dran ist.</div>
+      </div>
+      <div id="tv-pi-master" class="pub-master"></div>
+    </div>
+    <div class="tv-actions center"><button id="tv-pi-go" data-act="next" class="big">Teams bilden</button><button data-act="lobby">Zurück zum Menü</button></div>
+  </div>
+
+  <div id="tv-pteam" class="screen hidden">
+    <div class="round">Pub-Quiz</div>
+    <div class="question small">Gründet am Handy ein Team oder tretet einem bei!</div>
+    <div id="tv-pt-list" class="h-list"></div>
+    <div id="tv-pt-info" class="b-hint"></div>
+    <div class="tv-actions center"><button id="tv-pt-go" data-act="next" class="big">Quiz starten</button><button data-act="lobby">Zurück zum Menü</button></div>
+  </div>
+
+  <div id="tv-pround" class="screen hidden">
+    <div class="pub-title">
+      <div id="tv-po-no" class="round"></div>
+      <h1 id="tv-po-name"></h1>
+      <div id="tv-po-hint" class="b-hint"></div>
+    </div>
+    <div id="tv-po-title" class="h-sub">Zwischenstand</div>
+    <div id="tv-po-score" class="k-score"></div>
+    <div class="tv-actions center"><button data-act="next" class="big">Los geht’s</button><button data-act="end">Spiel beenden</button></div>
+  </div>
+
+  <div id="tv-pask" class="screen hidden">
+    <div id="tv-pa-round" class="round"></div>
+    <div id="tv-pa-text" class="question"></div>
+    <div id="tv-pa-hint" class="b-hint"></div>
+    <div id="tv-pa-units" class="chips center"></div>
+    <div class="tv-actions center"><button data-act="next">Zeit ist um</button><button data-act="end">Spiel beenden</button></div>
+  </div>
+
+  <div id="tv-pjudge" class="screen hidden">
+    <div id="tv-pj-round" class="round"></div>
+    <div id="tv-pj-text" class="question"></div>
+    <div id="tv-pj-opts" class="b-opts"></div>
+    <div id="tv-pj-info" class="b-hint"></div>
+  </div>
+
+  <div id="tv-preveal" class="screen hidden">
+    <div id="tv-pr-round" class="round"></div>
+    <div id="tv-pr-text" class="question small"></div>
+    <div id="tv-pr-label" class="answer-label"></div>
+    <div id="tv-pr-answer" class="answer pub-answer"></div>
+    <div id="tv-pr-table" class="table pub-table"></div>
+    <div class="tv-actions center"><button id="tv-pr-next" data-act="next" class="big">Nächste Frage</button><button id="tv-pr-end" data-act="end">Spiel beenden</button></div>
+  </div>
+
   <div id="tv-final" class="screen hidden">
     <div class="round">Endstand</div>
     <div id="tv-f-winner" class="answer"></div>
@@ -500,6 +558,74 @@
     <p id="p-hr-total" class="muted"></p>
     <div id="p-hr-host" class="hidden"><button id="p-hr-next">Nächste Runde</button></div>
     <button id="p-hr-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <!-- Pub-Quiz -->
+  <div id="p-pintro" class="screen hidden">
+    <h1>Pub-Quiz</h1>
+    <div class="pub-by">powered by Mufdi</div>
+    <p id="p-pi-text" class="big-text"></p>
+    <button id="p-pi-go" class="hidden">Teams bilden</button>
+    <button id="p-pi-master" class="secondary">Ich bin der Quizmaster</button>
+  </div>
+
+  <div id="p-ppass" class="screen hidden">
+    <h1>Quizmaster</h1>
+    <p class="big-text">Gib dein Passwort ein. Danach siehst nur du die Lösungen.</p>
+    <input id="p-pp-input" type="text" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+    <div id="p-pp-err" class="bad"></div>
+    <button id="p-pp-btn">Anmelden</button>
+    <button id="p-pp-back" class="secondary">Zurück, ich spiele mit</button>
+  </div>
+
+  <div id="p-pteam" class="screen hidden">
+    <p id="p-pt-me" class="big-text"></p>
+    <div id="p-pt-pick">
+      <div id="p-pt-joinbox"><div class="muted p-sub">Einem Team beitreten</div><div id="p-pt-list"></div></div>
+      <div class="muted p-sub">Neues Team gründen</div>
+      <input id="p-pt-name" type="text" maxlength="24" placeholder="Teamname" autocomplete="off">
+      <button id="p-pt-new">Team gründen</button>
+      <button id="p-pt-solo" class="secondary">Ich spiele alleine</button>
+    </div>
+    <button id="p-pt-leave" class="secondary hidden">Team wechseln</button>
+    <button id="p-pt-master" class="secondary hidden">Ich bin der Quizmaster</button>
+  </div>
+
+  <div id="p-pask" class="screen hidden">
+    <div id="p-pa-round" class="muted"></div>
+    <p id="p-pa-text" class="big-text"></p>
+    <div id="p-pa-hint" class="muted"></div>
+    <div id="p-pa-form">
+      <textarea id="p-pa-input" maxlength="160" rows="3" placeholder="Eure Antwort"></textarea>
+      <input id="p-pa-num" type="text" inputmode="decimal" autocomplete="off">
+      <div id="p-pa-unit" class="muted"></div>
+      <button id="p-pa-btn">Antwort senden</button>
+      <div id="p-pa-err" class="bad"></div>
+    </div>
+    <p id="p-pa-sent" class="big-text hidden"></p>
+    <button id="p-pa-edit" class="secondary hidden">Antwort ändern</button>
+    <button id="p-pa-write" class="secondary hidden">Ich tippe für unser Team</button>
+    <button id="p-pa-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <div id="p-pinfo" class="screen hidden">
+    <div id="p-pn-round" class="muted"></div>
+    <div id="p-pn-answer" class="big-text b-p-answer"></div>
+    <p id="p-pn-text" class="big-text"></p>
+    <div id="p-pn-table" class="table"></div>
+    <button id="p-pn-end" class="secondary hidden">Spiel beenden</button>
+  </div>
+
+  <div id="p-pmaster" class="screen hidden">
+    <div class="k-you">Du bist Quizmaster. Zeig den Teams dein Handy nicht!</div>
+    <div id="p-pm-round" class="muted"></div>
+    <p id="p-pm-text" class="big-text"></p>
+    <div id="p-pm-answer" class="big-text b-p-answer"></div>
+    <div id="p-pm-list"></div>
+    <p id="p-pm-info" class="muted"></p>
+    <button id="p-pm-go"></button>
+    <button id="p-pm-fix" class="secondary hidden">Wertung ändern</button>
+    <button id="p-pm-end" class="secondary hidden">Spiel beenden</button>
   </div>
 
   <!-- Spieleabend -->

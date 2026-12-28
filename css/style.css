@@ -16,6 +16,7 @@ body.th-orange { --bg: #ff9a3c; --tint: #ffe6cc; }
 body.th-gruen  { --bg: #7fe08f; --tint: #e3fbe7; }
 body.th-lila   { --bg: #c39bff; --tint: #efe4ff; }
 body.th-braun  { --bg: #d9a574; --tint: #f7e8d8; }
+body.th-tuerkis { --bg: #4fd6c4; --tint: #dbf7f2; }
 /* Strahlenkranz oben rechts (nur TV) */
 body.tv-body::before { content: ''; position: fixed; right: -18vw; top: -18vw; width: 52vw; height: 52vw; z-index: -1;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'%3E%3Cpath fill='white' fill-opacity='0.35' d='M500 500L1500 500L1488 656ZM500 500L1440 842L1375 985ZM500 500L1266 1143L1156 1255ZM500 500L1000 1366L858 1434ZM500 500L674 1485L517 1500ZM500 500L326 1485L174 1446ZM500 500L0 1366L-129 1277ZM500 500L-266 1143L-357 1015ZM500 500L-440 842L-482 691ZM500 500L-500 500L-488 344ZM500 500L-440 158L-375 15ZM500 500L-266 -143L-156 -255ZM500 500L-0 -366L142 -434ZM500 500L326 -485L483 -500ZM500 500L674 -485L826 -446ZM500 500L1000 -366L1129 -277ZM500 500L1266 -143L1357 -15ZM500 500L1440 158L1482 309Z'/%3E%3C/svg%3E") no-repeat center / contain; }
@@ -559,7 +560,7 @@ button:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink)
 #tv-hreveal.huge .k-cell { font-size: 0.8em; width: 14.5em; margin: 0.1em 0.2em; }
 #tv-hreveal.huge .tv-actions { margin-top: 0.4em; }
 /* Das ß der Comic-Schrift sieht aus wie ein B: in Großbuchstaben wird daraus „SS“ */
-.mode-name, .tv button.big, #tv-hintro h1, #tv-hteam .round, #tv-as-mode, #p-hintro h1, #p-start, #p-as-next { text-transform: uppercase; }
+.mode-name, .tv button.big, #tv-hintro h1, #tv-po-name, #tv-hteam .round, #tv-as-mode, #p-hintro h1, #p-start, #p-as-next { text-transform: uppercase; }
 #tv-final .answer { font-size: 3.6em; }
 .h-win .av { margin-right: 0.2em; }
 /* Spieleabend mit vielen Spielern: Tabellen passen auf einen Bildschirm */
@@ -597,3 +598,70 @@ button:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink)
 #tv-hplay.bots .h-bot { font-size: 1.05em; }
 #tv-hplay.bots .h-sub { margin-top: 0.35em; }
 #tv-hplay.bots .tv-actions { margin-top: 0.5em; }
+
+/* ================= Pub-Quiz ================= */
+.pub-by { font-weight: 900; font-size: 1.5em; margin: 0.1em 0 0.5em; }
+.pub-master { display: inline-block; background: #fff; border: 0.22vw dashed var(--ink); border-radius: 2em; padding: 0.35em 1.1em; font-size: 1.6em; font-weight: 900; margin-top: 0.6em; }
+.pub-master.ok { border-style: solid; background: #c9f7d6; }
+.pub-team { display: block; text-align: left; padding: 0.4em 0.9em; }
+.pub-team small { display: block; font-size: 0.7em; font-weight: 700; color: #333; margin-top: 0.2em; }
+#tv-pteam .h-list { margin-top: 1em; }
+.pub-title { text-align: center; margin-top: 3vw; }
+.pub-title h1 { font-size: 5em; margin: 0.2em 0; }
+#tv-pask .question { font-size: 2.7em; margin-top: 1em; }
+#tv-pask .chips.center { margin-top: 1.6em; }
+#tv-pjudge .question { font-size: 1.9em; margin-bottom: 0.8em; }
+#tv-pjudge .b-opt { font-size: 1.7em; }
+#tv-pjudge.many .b-opt { font-size: 1.25em; margin-bottom: 0.35em; }
+#tv-pjudge .b-hint { font-size: 1.8em; margin-top: 1em; }
+.pub-answer { font-family: Nunito, Arial, sans-serif; font-weight: 900; font-size: 2.1em; line-height: 1.2; letter-spacing: 0; color: var(--ink); -webkit-text-stroke: 0; text-shadow: none;
+              background: #c9f7d6; border: 0.3vw solid var(--ink); border-radius: 0.8em; box-shadow: 0.5vw 0.5vw 0 var(--ink); padding: 0.3em 0.8em; max-width: 80vw; margin: 0.3em auto 0.7em; }
+.pub-table { max-width: 84vw; margin: 0 auto; }
+.pub-c1 { flex: 0 0 30%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pub-c2 { flex: 1; min-width: 0; padding: 0 1em; overflow-wrap: break-word; }
+.pub-c3 { flex: 0 0 2.5em; text-align: right; color: var(--green); font-weight: 900; }
+.pub-c4 { flex: 0 0 5em; text-align: right; font-weight: 900; }
+#tv-preveal.suspense .pub-answer { max-width: 6em; }
+#tv-preveal.many .table .row { font-size: 1.05em; padding: 0.22em 0.8em; }
+#tv-preveal.many .pub-answer { font-size: 1.6em; margin-bottom: 0.4em; }
+#tv-preveal.many .question.small { font-size: 1.3em; }
+/* Handy */
+.phone .pub-by { font-size: 18px; margin: -4px 0 10px; }
+.phone textarea { width: 100%; font-size: 21px; padding: 12px; border: 4px solid var(--ink); border-radius: 10px; margin: 10px 0 0; font-family: inherit;
+                  font-weight: 800; box-shadow: 4px 4px 0 var(--ink); resize: none; }
+.pub-row { background: #fff; border: 3px solid var(--ink); border-radius: 12px; box-shadow: 3px 3px 0 var(--ink); padding: 10px 12px; margin-top: 12px; }
+.pub-team-name { font-weight: 900; }
+.pub-ans { font-size: 20px; font-weight: 800; margin-top: 4px; overflow-wrap: break-word; }
+.pub-let { display: inline-block; background: var(--ink); color: #fff; border-radius: 14px; min-width: 28px; text-align: center; }
+.pub-pts { display: flex; flex-wrap: wrap; margin: 6px -3px 0; }
+.phone button.pub-pt { flex: 1 0 40px; width: auto; margin: 3px; padding: 8px 2px; background: #fff; color: var(--ink); border-width: 3px; box-shadow: none;
+                       font-family: Nunito, Arial, sans-serif; font-weight: 900; font-size: 20px; letter-spacing: 0; text-shadow: none; }
+.phone button.pub-pt.sel { background: var(--green); color: #fff; }
+.phone button.pub-pt.sel.zero { background: var(--red); }
+#p-pn-table .row span:first-child, #p-f-list .row span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pub-c1 { flex-basis: 34%; }
+#tv-preveal .round { margin: 0; }
+#tv-preveal .question.small { margin: 0.2em auto; }
+#tv-preveal .answer-label { margin-top: 0.3em; }
+#tv-preveal .table .row { font-size: 1.2em; padding: 0.28em 0.8em; }
+#tv-preveal .tv-actions { margin-top: 0.8em; }
+#tv-pround .k-cell { width: 21em; font-size: 1.3em; }
+#tv-final .r-name { min-width: 0; }
+/* Sieben und mehr Spiele: im Menü vier pro Reihe; ab vier Spielern Namen nebeneinander */
+#tv-lobby .modes.games .mode { width: calc(25% - 0.8em); margin: 0.4em; padding: 0.45em 0.6em; }
+#tv-lobby .modes.games .mode-name { font-size: 1.25em; }
+.chips.players .chip:nth-last-child(n+4), .chips.players .chip:nth-last-child(n+4) ~ .chip { display: inline-block; font-size: 0.9em; margin: 0 0.4em 0.4em 0; }
+#tv-preveal.many .table .row { font-size: 0.95em; padding: 0.14em 0.8em; }
+#tv-preveal.many .pub-answer { font-size: 1.4em; margin: 0.2em auto 0.35em; padding: 0.2em 0.8em; }
+#tv-preveal.many .question.small { font-size: 1.2em; padding: 0.3em 1em; }
+#tv-preveal.many .answer-label { font-size: 1.1em; margin-top: 0.1em; }
+#tv-preveal.many .tv-actions { margin-top: 0.5em; }
+#tv-pjudge.many .question { font-size: 1.5em; margin: 0.2em auto 0.5em; }
+#tv-pjudge.many .b-opts { display: flex; flex-wrap: wrap; max-width: 90vw; }
+#tv-pjudge.many .b-opt { width: calc(50% - 0.8em); margin: 0.25em 0.4em; }
+#tv-pjudge.many .b-hint { font-size: 1.4em; margin-top: 0.5em; }
+.pub-title { margin-top: 1.5vw; }
+#tv-pround .k-cell { font-size: 1.15em; }
+#tv-lobby .room { font-size: 1.7em; }
+#tv-lobby .qr img, #tv-lobby .qr canvas { width: 19vw !important; height: 19vw !important; }
+#tv-lobby .players-title { margin-top: 0.4em !important; }

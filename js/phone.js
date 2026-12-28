@@ -22,6 +22,8 @@ PS.startPhone = function (room) {
   var kn = { round: 0, star: null, text: '', pick: -1 };   // Wie gut kennst du: meine Wahl in dieser Frage
   var hn = { rid: 0, num: null };                   // Heißer Scheiß: meine geheime Zahl
   var hs = { rid: 0, list: [], sel: null };          // Heißer Scheiß: Reihenfolge des Captains
+  // Pub-Quiz: i = Frage, zu der text/edit/pts gehören; sec = entschlüsselte Lösungen (nur Quizmaster)
+  var pq = { i: -1, own: '', edit: true, all: {}, letters: [], pts: {}, touched: false, sec: null, asking: false, trying: false };
   var seenTv = false;
 
   // Mal-und-Rate
@@ -37,7 +39,8 @@ PS.startPhone = function (room) {
   function show(id) {
     var s = ['p-join', 'p-wait', 'p-question', 'p-reveal', 'p-final', 'p-mchoose', 'p-mdraw', 'p-mguess', 'p-mreveal',
              'p-wintro', 'p-wvote', 'p-wreveal', 'p-aintro', 'p-astanding', 'p-afinal', 'p-bwrite', 'p-bvote', 'p-breveal', 'p-kvote', 'p-kreveal',
-             'p-hintro', 'p-hteam', 'p-hnum', 'p-hcap', 'p-hreveal'];
+             'p-hintro', 'p-hteam', 'p-hnum', 'p-hcap', 'p-hreveal',
+             'p-pintro', 'p-ppass', 'p-pteam', 'p-pask', 'p-pinfo', 'p-pmaster'];
     for (var i = 0; i < s.length; i++) { $(s[i]).className = (s[i] === id) ? 'screen' : 'screen hidden'; }
     $('phone').className = (id === 'p-mdraw') ? 'phone drawing' : 'phone';
   }
@@ -183,6 +186,7 @@ PS.startPhone = function (room) {
     if (ph === 'h-team') { renderHTeam(); }
     if (ph === 'h-play') { renderHPlay(); }
     if (ph === 'h-reveal') { renderHReveal(); }
+    if (ph.indexOf('p-') === 0) { renderPub(); }
     if (ph === 'a-intro') { renderAbendIntro(); }
     if (ph === 'a-standing') { renderAbendStanding(); }
     if (ph === 'a-final') { renderAbendFinal(); }
@@ -198,6 +202,7 @@ PS.startPhone = function (room) {
                 '</span><span>' + rk[j].score + '</span></div>';
       }
       if (st.mode === 'scheiss' && st.units) { html = hTable(); }
+      if (st.mode === 'pub' && st.units) { html = pubTable(); }
       $('p-f-list').innerHTML = html;
       $('p-f-host').className = isHost() ? '' : 'hidden';
     }
@@ -509,6 +514,14 @@ PS.startPhone = function (room) {
       var fresh = hn.rid !== data.rid || hn.num !== data.num;
       hn = { rid: data.rid, num: data.num };
       if (fresh && st && st.phase === 'h-play' && st.rid === data.rid) { renderHPlay(); }
+    } else if (data.type === 'pubown') {
+      pubFresh(data.i);
+      pq.own = data.text;
+      if (st && st.phase === 'p-ask' && st.i === data.i) { renderPub(); }
+    } else if (data.type === 'puball') {
+      pubFresh(data.i);
+      pq.all = data.answers || {}; pq.letters = data.letters || [];
+      if (st && (st.phase === 'p-ask' || st.phase === 'p-judge') && st.i === data.i) { renderPub(); }
     } else if (data.type === 'needsync' && data.turn === mal.turn) {
       flush();
       tv({ type: 'drawsync', turn: mal.turn, seq: mal.seq, strokes: mal.strokes });
@@ -892,6 +905,232 @@ PS.startPhone = function (room) {
     $('p-hr-end').className = isHost() && !(r.done && st.last) ? 'secondary' : 'hidden';
   }
 
+  // ---------- Pub-Quiz ----------
+  function pubFresh(i) { if (pq.i !== i) { pq.i = i; pq.own = ''; pq.edit = false; pq.all = {}; pq.letters = []; pq.pts = {}; pq.touched = false; $('p-pa-input').value = ''; $('p-pa-num').value = ''; $('p-pa-err').textContent = ''; } }
+  function pubMine() { for (var i = 0; i < (st.units || []).length; i++) { if (st.units[i].ids.indexOf(myId) >= 0) { return st.units[i]; } } return null; }
+  function pubWho(un) {
+    var h = '';
+    for (var i = 0; i < un.ids.length && i < 4; i++) { var p = playerById(un.ids[i]); if (p) { h += PS.avatarHtml(p.avatar, p.name); } }
+    return h + PS.esc(un.name);
+  }
+  function pubTable() {
+    var list = [], h = '', by = {}, i;
+    for (i = 0; i < st.units.length; i++) { list.push({ id: st.units[i].u, v: st.units[i].score }); by[st.units[i].u] = st.units[i]; }
+    list = PS.places(list);
+    for (i = 0; i < list.length; i++) {
+      var un = by[list[i].id];
+      h += '<div class="row' + (un.ids.indexOf(myId) >= 0 ? ' me' : '') + '"><span>' + list[i].place + '. ' + pubWho(un) + '</span><span>' + list[i].v + '</span></div>';
+    }
+    return h;
+  }
+  function pubLabel() { return 'Runde ' + (st.rd.r + 1) + ': ' + st.rd.name + ' · Frage ' + st.rd.n + ' von ' + st.rd.of; }
+
+  function renderPub() {
+    var ph = st.phase, un = pubMine(), amMaster = st.master === myId;
+    if (ph === 'p-intro' || ph === 'p-team') { pq.i = -1; }   // neues Spiel: nichts vom letzten übernehmen
+    else { pubFresh(st.i); }
+    // Quizmaster-Handy neu geladen: mit gespeichertem Passwort still wieder aufschließen
+    if (amMaster && !pq.sec) {
+      var saved = PS.store.getLocal('ps_pub_pw');
+      if (!pq.trying && saved) { pubUnlock(saved, function (ok) { if (!ok) { pq.asking = true; } if (st && st.phase.indexOf('p-') === 0) { renderPub(); } }); }
+      if (!saved || pq.asking) { show('p-ppass'); } else { show('p-pmaster'); $('p-pm-info').textContent = 'Lösungen werden geladen …'; $('p-pm-go').className = 'hidden'; }
+      return;
+    }
+    if (pq.asking && !amMaster) { show('p-ppass'); return; }
+    if (ph === 'p-intro') { renderPubIntro(amMaster); return; }
+    if (amMaster) { renderPubMaster(); return; }
+    if (ph === 'p-team' || !un) { renderPubTeam(un); return; }
+    if (ph === 'p-ask') { renderPubAsk(un); return; }
+    renderPubInfo(un);
+  }
+
+  function renderPubIntro(amMaster) {
+    show('p-pintro');
+    var m = st.master ? playerById(st.master) : null;
+    $('p-pi-text').innerHTML = amMaster ? '<b>Du bist Quizmaster.</b> Wenn alle angemeldet sind, geht’s an die Teams.' :
+      (m ? 'Quizmaster: <b>' + PS.esc(m.name) + '</b><br>Gleich bildet ihr Teams.' : 'Der Quizmaster meldet sich jetzt an seinem Handy an.');
+    $('p-pi-go').className = m && (amMaster || isHost()) ? '' : 'hidden';
+    $('p-pi-master').className = m ? 'hidden' : 'secondary';
+  }
+
+  function renderPubTeam(un) {
+    show('p-pteam');
+    var h = '', i, names = [];
+    if (un) { for (i = 0; i < un.ids.length; i++) { var p = playerById(un.ids[i]); if (p) { names.push(p.name); } } }
+    $('p-pt-me').innerHTML = !un ? 'Such dir ein Team aus!' : (un.solo ? 'Du spielst <b>alleine</b>.' :
+      'Dein Team: <b>' + PS.esc(un.name) + '</b><br><span class="muted">' + PS.esc(names.join(', ')) + '</span>');
+    $('p-pt-pick').className = un ? 'hidden' : '';
+    $('p-pt-leave').className = un ? 'secondary' : 'hidden';
+    $('p-pt-leave').textContent = un && un.solo ? 'Doch in ein Team' : 'Team wechseln';
+    for (i = 0; i < st.units.length; i++) {
+      if (!st.units[i].solo) { h += '<button class="h-row" data-u="' + st.units[i].u + '">' + pubWho(st.units[i]) + '</button>'; }
+    }
+    $('p-pt-joinbox').className = h ? '' : 'hidden';
+    $('p-pt-list').innerHTML = h;
+    var bs = $('p-pt-list').querySelectorAll('button');
+    for (i = 0; i < bs.length; i++) { bs[i].onclick = function () { tv({ type: 'pubteam', act: 'join', u: this.getAttribute('data-u') }); }; }
+    // Ersatz-Handy für den Quizmaster (z. B. Akku leer): Nachzügler ohne Team dürfen sich mit Passwort anmelden
+    $('p-pt-master').className = !un ? 'secondary' : 'hidden';
+  }
+
+  function renderPubAsk(un) {
+    show('p-pask');
+    var writer = un.ids[0] === myId, sent = st.answered.indexOf(un.u) >= 0, num = st.q.k === 'zahl', w = playerById(un.ids[0]);
+    var form = writer && (!sent || pq.edit);
+    $('p-pa-round').textContent = pubLabel();
+    $('p-pa-text').textContent = st.q.text;
+    $('p-pa-hint').textContent = st.q.hint;
+    $('p-pa-form').className = form ? '' : 'hidden';
+    $('p-pa-input').className = num ? 'hidden' : '';
+    $('p-pa-num').className = num ? '' : 'hidden';
+    $('p-pa-num').placeholder = un.solo ? 'Deine Schätzung' : 'Eure Schätzung';
+    $('p-pa-input').placeholder = un.solo ? 'Deine Antwort' : 'Eure Antwort';
+    $('p-pa-unit').textContent = num ? 'in ' + st.q.unit : '';
+    $('p-pa-sent').className = form ? 'big-text hidden' : 'big-text';
+    $('p-pa-sent').innerHTML = sent ? (un.solo ? 'Deine' : 'Eure') + ' Antwort: <b>' + PS.esc(pq.own || '…') + '</b><br><span class="muted">Ändern geht, bis der Quizmaster die Zeit beendet.</span>' :
+      'Beratet euch! Es tippt: <b>' + PS.esc(w ? w.name : '') + '</b>';
+    $('p-pa-edit').className = writer && sent && !form ? 'secondary' : 'hidden';
+    $('p-pa-write').className = writer ? 'hidden' : 'secondary';
+    $('p-pa-end').className = isHost() ? 'secondary' : 'hidden';
+  }
+  function submitPub() {
+    if (!st || st.phase !== 'p-ask') { return; }
+    var num = st.q.k === 'zahl', el = $(num ? 'p-pa-num' : 'p-pa-input'), t = el.value.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (!t) { el.focus(); return; }
+    if (num) {
+      var v = PS.parseNumber(t);
+      if (isNaN(v)) { $('p-pa-err').textContent = 'Bitte eine Zahl eingeben.'; return; }
+      t = PS.fmt(v) + ' ' + st.q.unit;
+    }
+    $('p-pa-err').textContent = '';
+    pq.own = t; pq.edit = false;
+    tv({ type: 'pubanswer', i: st.i, text: t });
+    el.blur();
+  }
+
+  function renderPubInfo(un) {
+    show('p-pinfo');
+    var ph = st.phase, t = '', ans = '';
+    $('p-pn-round').textContent = ph === 'p-round' ? 'Runde ' + (st.rd.r + 1) + ' von ' + st.rd.rounds : pubLabel();
+    if (ph === 'p-round') { t = '<b>' + PS.esc(st.rd.name) + '</b>' + (st.rd.hint ? '<br><span class="muted">' + PS.esc(st.rd.hint) + '</span>' : ''); }
+    if (ph === 'p-judge') { t = st.q.k === 'witz' ? 'Schaut auf den TV und applaudiert für eure Lieblingsantwort!' : 'Zeit ist um! Der Quizmaster wertet …'; }
+    if (ph === 'p-reveal') {
+      var r = st.reveal, mine = null;
+      for (var i = 0; i < r.rows.length; i++) { if (r.rows[i].u === un.u) { mine = r.rows[i]; } }
+      ans = r.kind === 'witz' ? '' : r.answer;
+      t = (mine && mine.text ? (un.solo ? 'Deine' : 'Eure') + ' Antwort: <b>' + PS.esc(mine.text) + '</b><br>' : '') +
+          (mine && mine.pts ? '<span class="good">+' + mine.pts + (mine.pts === 1 ? ' Punkt' : ' Punkte') + '</span>' : '<span class="muted">Diesmal keine Punkte</span>');
+    }
+    $('p-pn-answer').textContent = ans;
+    $('p-pn-text').innerHTML = t;
+    $('p-pn-table').innerHTML = ph === 'p-reveal' || (ph === 'p-round' && st.rd.r) ? pubTable() : '';
+    $('p-pn-end').className = isHost() ? 'secondary' : 'hidden';
+  }
+
+  // Handy des Quizmasters: Lösung, Antworten der Teams, Wertung, Weiter
+  function renderPubMaster() {
+    show('p-pmaster');
+    var ph = st.phase, k = st.q ? st.q.k : '', sec = st.q ? pq.sec[st.i] : null, h = '', go = '', info = '', i, un, open = 0;
+    $('p-pm-round').textContent = st.rd ? (ph === 'p-round' ? 'Runde ' + (st.rd.r + 1) + ' von ' + st.rd.rounds : pubLabel()) : '';
+    $('p-pm-text').textContent = st.q ? st.q.text : (ph === 'p-team' ? 'Die Teams finden sich gerade.' : st.rd.name + (st.rd.hint ? ' – ' + st.rd.hint : ''));
+    $('p-pm-answer').textContent = sec && k !== 'witz' ? 'Lösung: ' + sec.a : '';
+    if (ph === 'p-team') { go = 'Quiz starten'; info = st.units.length ? 'Teams bisher: ' + st.units.map(function (u) { return u.name; }).join(', ') : 'Noch keine Teams.'; }
+    if (ph === 'p-round') { go = 'Erste Frage zeigen'; }
+    if (ph === 'p-ask') {
+      go = 'Zeit ist um';
+      info = st.answered.length + ' von ' + st.units.length + ' haben geantwortet.';
+    }
+    if (ph === 'p-ask' || ph === 'p-judge') {
+      var list = st.units.slice();
+      if (ph === 'p-judge' && k === 'witz') { list.sort(function (a, b) { return pq.letters.indexOf(a.u) - pq.letters.indexOf(b.u); }); }
+      if (ph === 'p-judge' && k === 'zahl' && !pq.touched) { pubNearest(sec.v); }
+      for (i = 0; i < list.length; i++) {
+        un = list[i];
+        var has = pq.all.hasOwnProperty(un.u), let_ = k === 'witz' && ph === 'p-judge' && has ? '<b class="pub-let">' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.charAt(pq.letters.indexOf(un.u)) + '</b> ' : '';
+        h += '<div class="pub-row"><div class="pub-team-name">' + let_ + pubWho(un) + '</div><div class="pub-ans">' + (has ? PS.esc(pq.all[un.u]) : '<span class="muted">' + (ph === 'p-ask' ? 'tippt noch …' : 'keine Antwort') + '</span>') + '</div>';
+        if (ph === 'p-judge' && has) {
+          var opts = k === 'liste' ? sec.max : 1, step = k === 'witz' ? st.q.pts : 1;
+          if (!pq.pts.hasOwnProperty(un.u)) { open++; }
+          h += '<div class="pub-pts">';
+          for (var o = 0; o <= opts; o++) {
+            var label = opts > 1 ? o : (k === 'witz' ? (o ? '👏 +' + step : '–') : (o ? '✓' : '✗'));
+            h += '<button class="pub-pt' + (pq.pts[un.u] === o * step ? ' sel' + (o ? '' : ' zero') : '') + '" data-u="' + un.u + '" data-p="' + (o * step) + '">' + label + '</button>';
+          }
+          h += '</div>';
+        }
+        h += '</div>';
+      }
+    }
+    if (ph === 'p-judge') {
+      if (k === 'witz') {
+        var any = false;
+        for (var a in pq.pts) { if (pq.pts.hasOwnProperty(a) && pq.pts[a]) { any = true; } }
+        open = any || !st.answered.length ? 0 : 1;
+        info = 'Lies die Antworten vor. Tipp dann beim lautesten Applaus auf 👏.';
+      } else {
+        info = open ? 'Noch zu werten: ' + open : 'Alles gewertet.';
+        if (k === 'zahl') { info = 'Das nächste Team ist schon vorgeschlagen. Du kannst es ändern.'; }
+      }
+      go = open ? '' : 'Auflösen';
+    }
+    if (ph === 'p-reveal') { go = st.i + 1 >= st.total ? 'Zum Endstand' : (st.rd.n >= st.rd.of ? 'Nächste Runde' : 'Nächste Frage'); info = 'Der TV zeigt die Auflösung.'; }
+    $('p-pm-list').innerHTML = h;
+    $('p-pm-info').textContent = info;
+    $('p-pm-go').textContent = go;
+    $('p-pm-go').className = go ? '' : 'hidden';
+    $('p-pm-fix').className = ph === 'p-reveal' ? 'secondary' : 'hidden';
+    $('p-pm-end').className = ph === 'p-team' ? 'hidden' : 'secondary';
+    var bs = $('p-pm-list').querySelectorAll('button');
+    for (i = 0; i < bs.length; i++) {
+      bs[i].onclick = function () { pq.touched = true; pq.pts[this.getAttribute('data-u')] = parseInt(this.getAttribute('data-p'), 10); renderPubMaster(); };
+    }
+  }
+  // Schätzfrage: kleinster Abstand bekommt den Punkt, Gleichstand = alle
+  function pubNearest(v) {
+    var best = null, u, d = {};
+    for (u in pq.all) {
+      if (!pq.all.hasOwnProperty(u)) { continue; }
+      d[u] = Math.abs(PS.parseNumber(String(pq.all[u]).split(' ')[0]) - v);
+      if (best === null || d[u] < best) { best = d[u]; }
+    }
+    pq.pts = {};
+    for (u in d) { if (d.hasOwnProperty(u)) { pq.pts[u] = d[u] - best < 1e-9 ? 1 : 0; } }
+  }
+  function pubGo() {
+    if (!st || !pq.sec) { return; }
+    if (st.phase === 'p-judge') { tv({ type: 'pubjudge', ph: st.phase, i: st.i, pts: pq.pts, answer: pq.sec[st.i].a }); }
+    else { tv({ type: 'pubnext', ph: st.phase, i: st.i }); }
+  }
+
+  // Lösungen entschlüsseln; das Passwort verlässt das Handy nicht
+  function pubUnlock(text, cb) {
+    var pw = String(text).toUpperCase().replace(/[^A-Z0-9]/g, ''), e = PUBQUIZ.enc, cr = window.crypto && window.crypto.subtle;
+    function bytes(b) { var s2 = window.atob(b), a = new Uint8Array(s2.length); for (var i = 0; i < s2.length; i++) { a[i] = s2.charCodeAt(i); } return a; }
+    if (!cr) { cb(false, 'Dieser Browser kann die Lösungen nicht öffnen.'); return; }
+    if (!pw) { cb(false, 'Bitte das Passwort eingeben.'); return; }
+    pq.trying = true;
+    cr.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']).then(function (base) {
+      return cr.deriveKey({ name: 'PBKDF2', salt: bytes(e.salt), iterations: e.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    }).then(function (key) { return cr.decrypt({ name: 'AES-GCM', iv: bytes(e.iv) }, key, bytes(e.data)); })
+      .then(function (buf) {
+        pq.sec = JSON.parse(new TextDecoder().decode(buf));
+        pq.trying = false; pq.asking = false;
+        PS.store.setLocal('ps_pub_pw', pw);
+        return true;
+      }, function () { pq.trying = false; return false; })
+      .then(function (ok) { cb(ok, ok ? '' : 'Das Passwort stimmt nicht.'); });
+  }
+  function pubLogin() {
+    if (pq.trying) { return; }
+    $('p-pp-err').textContent = '';
+    pubUnlock($('p-pp-input').value, function (ok, err) {
+      if (!ok) { $('p-pp-err').textContent = err; return; }
+      $('p-pp-input').value = '';
+      tv({ type: 'pubmaster' });
+      render();
+    });
+  }
+
   // ---------- Spieleabend ----------
   // Spielleiter: Spiele antippen = dazu (hinten anhängen) oder weg
   function renderAbendPicker() {
@@ -1015,6 +1254,21 @@ PS.startPhone = function (room) {
   $('p-hn-new').onclick = $('p-hc-new').onclick = function () {
     if (window.confirm('Anderes Thema? Alle bekommen neue Zahlen.')) { control('hnew'); }
   };
+  $('p-pi-go').onclick = function () { if (st.master === myId) { pubGo(); } else { control('next'); } };
+  $('p-pi-master').onclick = $('p-pt-master').onclick = function () { pq.asking = true; $('p-pp-err').textContent = ''; renderPub(); };
+  $('p-pp-back').onclick = function () { pq.asking = false; renderPub(); };
+  $('p-pp-btn').onclick = pubLogin;
+  $('p-pp-input').onkeydown = function (e) { if (e.keyCode === 13) { pubLogin(); } };
+  $('p-pt-new').onclick = function () { tv({ type: 'pubteam', act: 'new', name: $('p-pt-name').value }); $('p-pt-name').value = ''; $('p-pt-name').blur(); };
+  $('p-pt-solo').onclick = function () { tv({ type: 'pubteam', act: 'solo' }); };
+  $('p-pt-leave').onclick = function () { tv({ type: 'pubteam', act: 'leave' }); };
+  $('p-pa-btn').onclick = submitPub;
+  $('p-pa-num').onkeydown = function (e) { if (e.keyCode === 13) { submitPub(); } };
+  $('p-pa-edit').onclick = function () { pq.edit = true; if (st.q.k !== 'zahl' && !$('p-pa-input').value) { $('p-pa-input').value = pq.own; } renderPub(); };
+  $('p-pa-write').onclick = function () { tv({ type: 'pubteam', act: 'write' }); };
+  $('p-pm-go').onclick = pubGo;
+  $('p-pm-fix').onclick = function () { tv({ type: 'pubfix', ph: st.phase, i: st.i }); };
+  $('p-pm-end').onclick = function () { if (window.confirm('Quiz jetzt beenden und Endstand zeigen?')) { tv({ type: 'pubend', ph: st.phase, i: st.i }); } };
   $('p-mr-next').onclick = function () { control('next'); };
   $('p-wi-go').onclick = function () { control('next'); };
   $('p-wr-next').onclick = function () { control('next'); };
@@ -1029,7 +1283,7 @@ PS.startPhone = function (room) {
     if (window.confirm('Abend jetzt beenden und zur Siegerehrung?')) { control('end'); }
   };
 
-  var endBtns = ['p-q-end', 'p-r-end', 'p-mc-end', 'p-md-end', 'p-mg-end', 'p-mr-end', 'p-wv-end', 'p-wr-end', 'p-bw-end', 'p-bv-end', 'p-br-end', 'p-kv-end', 'p-kr-end', 'p-hn-end', 'p-hc-end', 'p-hr-end'];
+  var endBtns = ['p-q-end', 'p-r-end', 'p-mc-end', 'p-md-end', 'p-mg-end', 'p-mr-end', 'p-wv-end', 'p-wr-end', 'p-bw-end', 'p-bv-end', 'p-br-end', 'p-kv-end', 'p-kr-end', 'p-hn-end', 'p-hc-end', 'p-hr-end', 'p-pa-end', 'p-pn-end'];
   for (var eb = 0; eb < endBtns.length; eb++) { $(endBtns[eb]).onclick = endGame; }
   function endGame() {
     if (window.confirm('Spiel jetzt beenden und Endstand zeigen?')) { control('end'); }
